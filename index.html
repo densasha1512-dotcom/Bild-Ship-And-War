@@ -1,0 +1,2590 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<title>Naval Constructor & Battle 2D — Launch Catapult (Lvl 1) & Flight Decks (Lvl 2-5)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background: #0d131c;
+    color: #e2e8f0;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+  header {
+    background: #16202e;
+    padding: 8px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid #2b3a4e;
+    z-index: 10;
+    gap: 8px;
+  }
+  header h1 { font-size: 15px; letter-spacing: 0.6px; color: #38bdf8; white-space: nowrap; }
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+  select.ui-select {
+    background: #1e293b;
+    color: #f8fafc;
+    border: 1px solid #475569;
+    padding: 6px 8px;
+    border-radius: 4px;
+    font-weight: bold;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .btn {
+    background: #2563eb;
+    color: white;
+    border: none;
+    padding: 6px 11px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 12px;
+    transition: 0.15s;
+  }
+  .btn:hover { background: #1d4ed8; }
+  .btn-danger { background: #dc2626; }
+  .btn-danger:hover { background: #b91c1c; }
+  .btn-success { background: #16a34a; }
+  .btn-success:hover { background: #15803d; }
+
+  #main-container {
+    display: flex;
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* Верф / Конструктор */
+  #builder-ui {
+    display: flex;
+    width: 100%;
+    height: 100%;
+  }
+  #palette {
+    width: 345px;
+    background: #121a26;
+    border-right: 2px solid #2b3a4e;
+    padding: 10px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .part-card {
+    background: #1c2838;
+    border: 1px solid #33465e;
+    border-radius: 6px;
+    padding: 6px 8px;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+  .part-card:hover { border-color: #38bdf8; background: #233246; }
+  .part-card.selected { border: 2px solid #38bdf8; background: #173454; }
+  .part-title {
+    font-weight: bold;
+    font-size: 12px;
+    color: #f8fafc;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .lvl-badge { font-size: 10px; padding: 2px 6px; border-radius: 3px; background: #3b4f68; }
+  .lvl-2 { background: #0369a1; color: #e0f2fe; }
+  .lvl-3 { background: #6d28d9; color: #ede9fe; }
+  .lvl-4 { background: #b45309; color: #fef3c7; }
+  .lvl-5 { background: #b91c1c; color: #fee2e2; }
+  .part-stats { font-size: 10px; color: #cbd5e1; margin-top: 2px; line-height: 1.3; }
+
+  #canvas-wrapper {
+    flex: 1;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Бойовий HUD */
+  #battle-hud {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    pointer-events: none;
+    display: none;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .hud-panel {
+    background: rgba(13, 21, 32, 0.88);
+    border: 1px solid #3b506b;
+    padding: 8px 12px;
+    border-radius: 6px;
+    pointer-events: auto;
+    min-width: 270px;
+  }
+  .hud-panel h3 {
+    font-size: 13px;
+    margin-bottom: 5px;
+    color: #38bdf8;
+    border-bottom: 1px solid #2b3a4e;
+    padding-bottom: 3px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .stat-row { font-size: 11px; margin: 2px 0; display: flex; justify-content: space-between; gap: 8px; }
+  .hp-bar-bg {
+    width: 100%;
+    height: 7px;
+    background: #1e293b;
+    border-radius: 3px;
+    overflow: hidden;
+    margin-top: 2px;
+    margin-bottom: 5px;
+    border: 1px solid #334155;
+  }
+  .hp-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #22c55e, #4ade80);
+    transition: width 0.2s;
+  }
+  .hp-bar-enemy {
+    background: linear-gradient(90deg, #ef4444, #f87171);
+  }
+
+  /* Панель вибору зброї, увороту та підвісного озброєння літаків */
+  .weapon-dock {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(13, 21, 32, 0.95);
+    border: 1px solid #3b506b;
+    padding: 8px 14px;
+    border-radius: 8px;
+    display: none;
+    flex-direction: column;
+    gap: 7px;
+    align-items: center;
+    z-index: 20;
+  }
+  .weapon-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .w-btn {
+    background: #243447;
+    color: #fff;
+    border: 2px solid transparent;
+    padding: 6px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 11.5px;
+    font-weight: bold;
+    transition: 0.12s;
+  }
+  .w-btn:hover { background: #2f435b; }
+  .w-btn.active { border-color: #f59e0b; background: #451a03; color: #fcd34d; }
+
+  .dodge-btn {
+    background: #0f766e;
+    color: #f0fdfa;
+    border: 2px solid #2dd4bf;
+    padding: 6px 11px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 11.5px;
+    font-weight: bold;
+    transition: 0.12s;
+  }
+  .dodge-btn:hover:not(:disabled) { background: #0d9488; }
+  .dodge-btn:disabled { opacity: 0.65; cursor: not-allowed; border-color: #64748b; }
+
+  #aircraft-loadout-row {
+    display: none;
+    padding-top: 6px;
+    border-top: 1px solid #2b3a4e;
+    width: 100%;
+    justify-content: center;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .sub-btn {
+    background: #1e293b;
+    color: #cbd5e1;
+    border: 1.5px solid #475569;
+    padding: 5px 9px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: bold;
+  }
+  .sub-btn:hover { border-color: #38bdf8; }
+  .sub-btn.active { border-color: #38bdf8; background: #0c4a6e; color: #e0f2fe; }
+
+  .controls-hint {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(13, 21, 32, 0.85);
+    border: 1px solid #33465e;
+    padding: 6px 14px;
+    border-radius: 4px;
+    font-size: 11.5px;
+    color: #cbd5e1;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  #game-over-modal {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.78);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+  }
+  #game-over-modal h2 { font-size: 36px; margin-bottom: 10px; }
+  #game-over-modal p { font-size: 16px; margin-bottom: 20px; color: #cbd5e1; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚓ ВЕРФЬ & МОРСЬКИЙ БІЙ 2D (5 РІВНІВ)</h1>
+  <div class="header-right">
+    <label style="font-size:11.5px; color:#94a3b8;">Противник:</label>
+    <select id="enemy-class-select" class="ui-select">
+      <option value="destroyer">Есмінець (Торпеди + гармати + ППО)</option>
+      <option value="cruiser" selected>Крейсер (Гармати + ППО + 2 літаки Рів.1)</option>
+      <option value="carrier">Авіаносець (Авіакрило + ППО + 1 гармата)</option>
+    </select>
+
+    <label style="font-size:11.5px; color:#94a3b8;">Складність:</label>
+    <select id="difficulty-select" class="ui-select">
+      <option value="easy">Легкий (Рекрут)</option>
+      <option value="normal" selected>Нормальний (Капітан)</option>
+      <option value="hard">Важкий (Адмірал)</option>
+    </select>
+
+    <button class="btn" id="btn-preset">Завантажити флот Рів. 5</button>
+    <button class="btn btn-danger" id="btn-clear">Очистити</button>
+    <button class="btn btn-success" id="btn-battle">У БІЙ!</button>
+    <button class="btn" id="btn-to-builder" style="display:none;">Повернутися на верф</button>
+  </div>
+</header>
+
+<div id="main-container">
+  <div id="builder-ui">
+    <div id="palette"></div>
+    <div id="canvas-wrapper">
+      <div class="controls-hint" id="builder-hint">
+        Рів. 1 літака — пускова установка (500 ХП) | Рів. 2–5 — злітне полотно (по 1 на секцію корпусу). ПКМ — видалити.
+      </div>
+      <canvas id="gameCanvas"></canvas>
+    </div>
+  </div>
+
+  <!-- Бойовий HUD -->
+  <div id="battle-hud">
+    <div class="hud-panel">
+      <h3><span>ВАШ КОРАБЛЬ</span><span id="p-speed">0 км/год</span></h3>
+      <div class="stat-row"><span>Знищено частин:</span><span id="p-destroyed-count">0 / 2</span></div>
+      <div class="stat-row"><span>Корма / Центри / Ніс:</span><span id="p-hull-hp">-</span></div>
+      <div class="hp-bar-bg"><div class="hp-bar-fill" id="p-hull-bar" style="width:100%"></div></div>
+      <div class="stat-row"><span>Двигуни / БК:</span><span id="p-mod-hp">-</span></div>
+      <div class="stat-row"><span>Авіакрило / Уворот:</span><span id="p-air-dodge">-</span></div>
+    </div>
+
+    <div class="hud-panel" style="text-align:center;">
+      <h3><span>РАДАР (2 КМ)</span><span id="dist-enemy">0 м</span></h3>
+      <canvas id="minimap" width="230" height="42" style="background:#09131e; border:1px solid #33465e; margin-top:4px; border-radius:3px;"></canvas>
+      <div style="font-size:10.5px; color:#94a3b8; margin-top:4px;">A/D — Хід | F — Уворот (5с) | ЛКМ — Атака</div>
+    </div>
+
+    <div class="hud-panel">
+      <h3><span style="color:#f87171;" id="enemy-title">КОРАБЛЬ ВОРОГА</span><span id="e-status">Боєготов</span></h3>
+      <div class="stat-row"><span>Знищено частин:</span><span id="e-destroyed-count">0 / 2</span></div>
+      <div class="stat-row"><span>Корма / Центри / Ніс:</span><span id="e-hull-hp">-</span></div>
+      <div class="hp-bar-bg"><div class="hp-bar-fill hp-bar-enemy" id="e-hull-bar" style="width:100%"></div></div>
+      <div class="stat-row"><span>Двигуни / БК:</span><span id="e-mod-hp">-</span></div>
+      <div class="stat-row"><span>Авіація ворога / ППО:</span><span id="e-air-aa">-</span></div>
+    </div>
+  </div>
+
+  <!-- Нижня панель озброєння, увороту та підвісного озброєння літаків -->
+  <div class="weapon-dock" id="weapon-bar">
+    <div class="weapon-row">
+      <span style="font-size:11.5px; color:#94a3b8;">Атака (1/2/3):</span>
+      <button class="w-btn active" id="w-main" onclick="selectWeapon('main')">
+        ГК 130-460мм <span id="cd-main" style="color:#4ade80;">[ГОТОВО]</span>
+      </button>
+      <button class="w-btn" id="w-torp" onclick="selectWeapon('torp')">
+        Торпеди <span id="cd-torp" style="color:#4ade80;">[ГОТОВО]</span>
+      </button>
+      <button class="w-btn" id="w-air" onclick="selectWeapon('air')">
+        ✈️ Літаки <span id="cd-air" style="color:#4ade80;">[ГОТОВО]</span>
+      </button>
+      <button class="dodge-btn" id="btn-dodge" onclick="activateTorpedoDodge()">
+        🛡️ Уворот від торпед (F) <span id="dodge-status">[ГОТОВО]</span>
+      </button>
+    </div>
+
+    <!-- Підвісне озброєння літака -->
+    <div id="aircraft-loadout-row">
+      <span style="font-size:11px; color:#7dd3fc; font-weight:bold;">Підвісне озброєння:</span>
+      <button class="sub-btn active" id="sub-mg" onclick="selectLoadout('mg')">1. Пушка</button>
+      <button class="sub-btn" id="sub-bomb" onclick="selectLoadout('bomb')">2. Бомби</button>
+      <button class="sub-btn" id="sub-torp" onclick="selectLoadout('torp')">3. Торпеди</button>
+      <button class="sub-btn" id="sub-rocket" onclick="selectLoadout('rocket')">4. Ракети (поза ППО)</button>
+    </div>
+  </div>
+
+  <div id="game-over-modal">
+    <h2 id="go-title">ПЕРЕМОГА!</h2>
+    <p id="go-reason">Ворожий корабель пішов на дно.</p>
+    <button class="btn btn-success" onclick="returnToBuilder()">Повернутися у конструктор</button>
+  </div>
+</div>
+
+<script>
+// ==================== КОНФІГУРАЦІЯ 5 РІВНІВ УСІХ ДЕТАЛЕЙ ====================
+const ENGINE_SPECS = [
+  { lvl: 1, speed: 20, hp: 500 },
+  { lvl: 2, speed: 25, hp: 750 },
+  { lvl: 3, speed: 35, hp: 1000 },
+  { lvl: 4, speed: 45, hp: 1250 },
+  { lvl: 5, speed: 50, hp: 1500 }
+];
+
+const AMMO_SPECS = [
+  { lvl: 1, hp: 500 },
+  { lvl: 2, hp: 750 },
+  { lvl: 3, hp: 1000 },
+  { lvl: 4, hp: 1500 },
+  { lvl: 5, hp: 2000 }
+];
+
+const HULL_SPECS = [
+  { lvl: 1, hp: 5000 },
+  { lvl: 2, hp: 7500 },
+  { lvl: 3, hp: 10000 },
+  { lvl: 4, hp: 15000 },
+  { lvl: 5, hp: 20000 }
+];
+
+const SUPER_SPECS = [
+  { lvl: 1, hp: 1500 },
+  { lvl: 2, hp: 2000 },
+  { lvl: 3, hp: 2500 },
+  { lvl: 4, hp: 3000 },
+  { lvl: 5, hp: 4000 }
+];
+
+const FUNNEL_SPECS = [
+  { lvl: 1, hp: 750 },
+  { lvl: 2, hp: 1000 },
+  { lvl: 3, hp: 1250 },
+  { lvl: 4, hp: 1500 },
+  { lvl: 5, hp: 2000 }
+];
+
+const TURRET_SPECS = [
+  { lvl: 1, caliber: 130, hp: 2000, reload: 5.0,  dmg: 420 },
+  { lvl: 2, caliber: 150, hp: 3500, reload: 8.0,  dmg: 680 },
+  { lvl: 3, caliber: 230, hp: 4500, reload: 10.0, dmg: 1150 },
+  { lvl: 4, caliber: 360, hp: 5000, reload: 9.0,  dmg: 1850 },
+  { lvl: 5, caliber: 460, hp: 8000, reload: 10.0, dmg: 2800 }
+];
+
+const AA_SPECS = [
+  { lvl: 1, caliber: 20, hp: 1000, reload: 0.10, hitChance: 0.33, dmg: 45 },
+  { lvl: 2, caliber: 30, hp: 1250, reload: 0.25, hitChance: 0.50, dmg: 95 },
+  { lvl: 3, caliber: 35, hp: 1500, reload: 0.25, hitChance: 0.65, dmg: 130 },
+  { lvl: 4, caliber: 45, hp: 1750, reload: 0.50, hitChance: 0.75, dmg: 260 },
+  { lvl: 5, caliber: 76, hp: 2000, reload: 2.00, hitChance: 0.80, dmg: 750 }
+];
+
+const TORP_SPECS = [
+  { lvl: 1, dmg: 1500, hp: 750,  reload: 8.0,  speed: 350 },
+  { lvl: 2, dmg: 2500, hp: 1000, reload: 9.0,  speed: 410 },
+  { lvl: 3, dmg: 3500, hp: 1500, reload: 10.0, speed: 460 },
+  { lvl: 4, dmg: 5000, hp: 2000, reload: 11.0, speed: 510 },
+  { lvl: 5, dmg: 8000, hp: 2000, reload: 12.0, speed: 560 }
+];
+
+const AIRCRAFT_LOADOUTS = {
+  1: {
+    mg:     { name: 'Пушка (80x125)',     dmg: 80,    rate: 0.10, ammo: 125, safeRange: false },
+    bomb:   { name: 'Бомби (500x2)',     dmg: 500,   rate: 0.55, ammo: 2,   safeRange: false },
+    torp:   { name: 'Торпеда (1500x1)',  dmg: 1500,  rate: 0.75, ammo: 1,   safeRange: false },
+    rocket: { name: 'Ракети (200x2)',    dmg: 200,   rate: 0.40, ammo: 2,   safeRange: true }
+  },
+  2: {
+    mg:     { name: 'Пушка (180x80)',     dmg: 180,   rate: 0.25, ammo: 80,  safeRange: false },
+    bomb:   { name: 'Бомби (2000x2)',    dmg: 2000,  rate: 0.65, ammo: 2,   safeRange: false },
+    torp:   { name: 'Торпеди (1500x2)',  dmg: 1500,  rate: 0.65, ammo: 2,   safeRange: false },
+    rocket: { name: 'Ракети (300x4)',    dmg: 300,   rate: 0.30, ammo: 4,   safeRange: true }
+  },
+  3: {
+    mg:     { name: 'Пушка (200x75)',     dmg: 200,   rate: 0.30, ammo: 75,  safeRange: false },
+    bomb:   { name: 'Бомби (3000x2)',    dmg: 3000,  rate: 0.70, ammo: 2,   safeRange: false },
+    torp:   { name: 'Торпеди (2500x2)',  dmg: 2500,  rate: 0.65, ammo: 2,   safeRange: false },
+    rocket: { name: 'Ракети (400x8)',    dmg: 400,   rate: 0.20, ammo: 8,   safeRange: true }
+  },
+  4: {
+    mg:     { name: 'Пушка (260x60)',     dmg: 260,   rate: 0.30, ammo: 60,  safeRange: false },
+    bomb:   { name: 'Бомби (5000x2)',    dmg: 5000,  rate: 0.70, ammo: 2,   safeRange: false },
+    torp:   { name: 'Торпеди (2500x3)',  dmg: 2500,  rate: 0.60, ammo: 3,   safeRange: false },
+    rocket: { name: 'Ракети (500x12)',   dmg: 500,   rate: 0.16, ammo: 12,  safeRange: true }
+  },
+  5: {
+    mg:     { name: 'Пушка (320x50)',     dmg: 320,   rate: 0.30, ammo: 50,  safeRange: false },
+    bomb:   { name: 'Бомба (12000x1)',   dmg: 12000, rate: 0.80, ammo: 1,   safeRange: false },
+    torp:   { name: 'Торпеди (2500x4)',  dmg: 2500,  rate: 0.55, ammo: 4,   safeRange: false },
+    rocket: { name: 'Ракети (500x16)',   dmg: 500,   rate: 0.14, ammo: 16,  safeRange: true }
+  }
+};
+
+function buildPartsDB() {
+  const db = [];
+  for (let l = 1; l <= 5; l++) {
+    const hSpec = HULL_SPECS[l - 1];
+    db.push({ id: `stern_${l}`, type: 'stern', name: `Корма Рів. ${l}`, lvl: l, hp: hSpec.hp, w: 110 + l * 4, h: 38 + (l > 2 ? 2 : 0), desc: `ХП: ${hSpec.hp}. Кормова секція корпусу.` });
+    db.push({ id: `center_${l}`, type: 'center', name: `Центр Рів. ${l}`, lvl: l, hp: hSpec.hp, w: 135 + l * 5, h: 40 + (l > 2 ? 2 : 0), desc: `ХП: ${hSpec.hp}. Центральна секція (до 4 шт.).` });
+    db.push({ id: `bow_${l}`, type: 'bow', name: `Ніс Рів. ${l}`, lvl: l, hp: hSpec.hp, w: 115 + l * 4, h: 40 + (l > 2 ? 2 : 0), desc: `ХП: ${hSpec.hp}. Носова секція корпусу.` });
+  }
+  for (let l = 1; l <= 5; l++) {
+    const eSpec = ENGINE_SPECS[l - 1];
+    db.push({ id: `engine_${l}`, type: 'engine', name: `Двигун Рів. ${l}`, lvl: l, hp: eSpec.hp, speed: eSpec.speed, w: 54 + l * 2, h: 24, desc: `ХП: ${eSpec.hp} | Швидкість: ${eSpec.speed} км/год.` });
+  }
+  for (let l = 1; l <= 5; l++) {
+    const aSpec = AMMO_SPECS[l - 1];
+    db.push({ id: `ammo_${l}`, type: 'ammo', name: `Боєукладка Рів. ${l}`, lvl: l, hp: aSpec.hp, w: 48 + l * 2, h: 22, desc: `ХП: ${aSpec.hp}. Детонує при знищенні!` });
+  }
+  for (let l = 1; l <= 5; l++) {
+    const sSpec = SUPER_SPECS[l - 1];
+    db.push({ id: `super_${l}`, type: 'super', name: `Надбудова Рів. ${l}`, lvl: l, hp: sSpec.hp, w: 70 + l * 4, h: 46 + l * 4, desc: `ХП: ${sSpec.hp}. Командна надбудова.` });
+  }
+  for (let l = 1; l <= 5; l++) {
+    const fSpec = FUNNEL_SPECS[l - 1];
+    db.push({ id: `funnel_${l}`, type: 'funnel', name: `Димова труба Рів. ${l}`, lvl: l, hp: fSpec.hp, w: 24 + l * 2, h: 46 + l * 3, desc: `ХП: ${fSpec.hp}. Труба машинного відділення.` });
+  }
+  for (let l = 1; l <= 5; l++) {
+    const tSpec = TURRET_SPECS[l - 1];
+    db.push({ id: `turret_${l}`, type: 'turret', name: `Пушка ГК Рів. ${l} (${tSpec.caliber}мм)`, lvl: l, hp: tSpec.hp, caliber: tSpec.caliber, reload: tSpec.reload, dmg: tSpec.dmg, w: 46 + l * 3, h: 22 + (l >= 4 ? 4 : 0), desc: `ХП: ${tSpec.hp} | ${tSpec.caliber}мм | КД: ${tSpec.reload}с | Урон: ${tSpec.dmg}` });
+  }
+  for (let l = 1; l <= 5; l++) {
+    const aaSpec = AA_SPECS[l - 1];
+    db.push({ id: `aa_${l}`, type: 'aa', name: `ППО Зенітка Рів. ${l} (${aaSpec.caliber}мм)`, lvl: l, hp: aaSpec.hp, caliber: aaSpec.caliber, reload: aaSpec.reload, hitChance: aaSpec.hitChance, dmg: aaSpec.dmg, w: 28 + l * 2, h: 16 + (l >= 4 ? 3 : 0), desc: `Авто-ППО | ХП: ${aaSpec.hp} | КД: ${aaSpec.reload}с | Шанс: ${Math.round(aaSpec.hitChance * 100)}%` });
+  }
+  for (let l = 1; l <= 5; l++) {
+    const tpSpec = TORP_SPECS[l - 1];
+    db.push({ id: `torp_${l}`, type: 'torpedo', name: `Торпеди Рів. ${l}`, lvl: l, hp: tpSpec.hp, reload: tpSpec.reload, dmg: tpSpec.dmg, speed: tpSpec.speed, w: 42 + l * 2, h: 18 + (l >= 4 ? 2 : 0), desc: `ХП: ${tpSpec.hp} | Урон: ${tpSpec.dmg} | КД: ${tpSpec.reload}с` });
+  }
+
+  // ЛИШЕ 1-й рівень літака — пускова установка (500 ХП)
+  db.push({
+    id: 'air_cat_1',
+    type: 'catapult',
+    name: 'Пускова установка літака Рів. 1',
+    lvl: 1,
+    hp: 500,
+    planeHp: 500,
+    w: 46,
+    h: 16,
+    desc: 'ХП: 500 | 1 Біплан (500 ХП). Перезарядка 10с.'
+  });
+
+  // 2, 3, 4, 5 рівні літака — ЗЛІТНІ ПОЛОТНА (по 1 на секцію корпусу, без окремого ХП)
+  for (let l = 2; l <= 5; l++) {
+    const pHp = 750 + (l - 2) * 250;
+    const planeCount = l >= 4 ? 3 : 2;
+    db.push({
+      id: `air_deck_${l}`,
+      type: 'flightdeck',
+      name: `Злітне полотно Рів. ${l}`,
+      lvl: l,
+      hp: 0,
+      planeHp: pHp,
+      planeCount,
+      w: 120 + (l - 2) * 8,
+      h: 8,
+      desc: `По 1 на секцію корпусу (без окремого ХП) | ${planeCount} літаки по ${pHp} ХП.`
+    });
+  }
+
+  return db;
+}
+
+const PARTS_DB = buildPartsDB();
+
+const DIFFICULTY_SETTINGS = {
+  easy:   { label: 'Легкий',     enemyHpMult: 0.75, enemyDmgMult: 0.72, enemyReloadMult: 1.32, enemyAccuracySpread: 280 },
+  normal: { label: 'Нормальний', enemyHpMult: 1.0,  enemyDmgMult: 1.0,  enemyReloadMult: 1.0,  enemyAccuracySpread: 185 },
+  hard:   { label: 'Важкий',     enemyHpMult: 1.35, enemyDmgMult: 1.30, enemyReloadMult: 0.80, enemyAccuracySpread: 110 }
+};
+
+const ENEMY_CLASS_NAMES = {
+  destroyer: 'ЕСМІНЕЦЬ',
+  cruiser: 'КРЕЙСЕР',
+  carrier: 'АВІАНОСЕЦЬ'
+};
+
+// ==================== СТАН ГРИ ====================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const minimap = document.getElementById('minimap');
+const mCtx = minimap.getContext('2d');
+
+let mode = 'builder';
+let selectedPartDef = PARTS_DB.find(p => p.id === 'center_5');
+let mouse = { x: 0, y: 0, worldX: 0, worldY: 0, down: false, rightDown: false, lastX: 0, lastY: 0 };
+let activeWeapon = 'main';
+let activeLoadout = 'mg';
+
+const MAP_METERS = 2000;
+const PX_PER_METER = 4;
+const MAP_WIDTH_PX = MAP_METERS * PX_PER_METER;
+const WATER_Y = 470;
+const SHIP_DRAFT_Y = WATER_Y + 6;
+const AA_ZONE_RADIUS = 380;
+
+const DODGE_DELAY_SEC = 5.0;
+const DODGE_WINDOW_SEC = 1.6;
+const DODGE_COOLDOWN_SEC = 14.0;
+
+let camera = { x: 0, y: WATER_Y - 50, zoom: 1.0, offsetX: 220 };
+let keys = {};
+let animTime = 0;
+
+// flightDecks: масив { hullType, centerIndex?, deckLvl, planeHp, planeCount }
+let playerBlueprint = {
+  stern: null,
+  centers: [],
+  bow: null,
+  engines: [],
+  ammos: [],
+  deck: [],
+  flightDecks: []
+};
+
+let playerShip = null;
+let enemyShip = null;
+let shells = [];
+let torpedoes = [];
+let rockets = [];
+let bombs = [];
+let aircrafts = [];
+let particles = [];
+let gameOver = false;
+
+// ==================== ПАЛІТРА КОНСТРУКТОРА ====================
+function initPalette() {
+  const palette = document.getElementById('palette');
+  palette.innerHTML = '';
+  PARTS_DB.forEach(part => {
+    const card = document.createElement('div');
+    card.className = 'part-card' + (selectedPartDef.id === part.id ? ' selected' : '');
+    card.innerHTML = `
+      <div class="part-title">
+        <span>${part.name}</span>
+        <span class="lvl-badge lvl-${part.lvl}">Рів. ${part.lvl}</span>
+      </div>
+      <div class="part-stats">${part.desc}</div>
+    `;
+    card.onclick = () => {
+      selectedPartDef = part;
+      document.querySelectorAll('.part-card').forEach(c => c.classList.remove('selected'));
+      card.classList.add('selected');
+    };
+    palette.appendChild(card);
+  });
+}
+
+function loadPresetShip() {
+  playerBlueprint = {
+    stern: { ...PARTS_DB.find(p => p.id === 'stern_5') },
+    centers: [
+      { ...PARTS_DB.find(p => p.id === 'center_5') },
+      { ...PARTS_DB.find(p => p.id === 'center_5') }
+    ],
+    bow: { ...PARTS_DB.find(p => p.id === 'bow_5') },
+    engines: [
+      { ...PARTS_DB.find(p => p.id === 'engine_5'), slotX: -65 },
+      { ...PARTS_DB.find(p => p.id === 'engine_5'), slotX: 65 }
+    ],
+    ammos: [
+      { ...PARTS_DB.find(p => p.id === 'ammo_5'), slotX: -145 },
+      { ...PARTS_DB.find(p => p.id === 'ammo_5'), slotX: 145 }
+    ],
+    deck: [
+      { ...PARTS_DB.find(p => p.id === 'turret_5'), relX: -225 },
+      { ...PARTS_DB.find(p => p.id === 'torp_5'), relX: -170 },
+      { ...PARTS_DB.find(p => p.id === 'aa_5'), relX: -118 },
+      { ...PARTS_DB.find(p => p.id === 'funnel_5'), relX: -72 },
+      { ...PARTS_DB.find(p => p.id === 'super_5'), relX: -15 },
+      { ...PARTS_DB.find(p => p.id === 'aa_5'), relX: 48 },
+      { ...PARTS_DB.find(p => p.id === 'turret_5'), relX: 225 }
+    ],
+    flightDecks: [
+      { hullType: 'center', centerIndex: 0, deckLvl: 5, planeHp: 1500, planeCount: 3 },
+      { hullType: 'center', centerIndex: 1, deckLvl: 5, planeHp: 1500, planeCount: 3 }
+    ]
+  };
+}
+
+document.getElementById('btn-preset').onclick = loadPresetShip;
+document.getElementById('btn-clear').onclick = () => {
+  playerBlueprint = { stern: null, centers: [], bow: null, engines: [], ammos: [], deck: [], flightDecks: [] };
+};
+
+// ==================== СТВОРЕННЯ КОРАБЛЯ ====================
+function getHullDimensions(bp) {
+  const sternW = bp.stern ? bp.stern.w : 110;
+  const centersList = bp.centers && bp.centers.length > 0
+    ? bp.centers
+    : [{ w: 135, h: 40, hp: 0, type: 'empty', name: 'Центр (порожньо)' }];
+  const centersTotalW = centersList.reduce((sum, c) => sum + c.w, 0);
+  const bowW = bp.bow ? bp.bow.w : 115;
+  const totalW = sternW + centersTotalW + bowW;
+  return { sternW, centersList, centersTotalW, bowW, totalW };
+}
+
+function buildShipEntity(bp, startX, dir, isPlayer) {
+  const { sternW, centersList, bowW, totalW } = getHullDimensions(bp);
+
+  const ship = {
+    isPlayer,
+    dir,
+    x: startX,
+    y: SHIP_DRAFT_Y,
+    vx: 0,
+    sinkY: 0,
+    sinkAngle: 0,
+    sinking: false,
+    destroyedPartsCount: 0,
+    destroyedReason: '',
+    totalW,
+    parts: [],
+    holes: [],
+    flightDecks: (bp.flightDecks || []).map(fd => ({ ...fd })),
+    aiTimer: 0,
+    aiMoveDir: -1,
+    dodgePendingTimer: 0,
+    dodgeActiveTimer: 0,
+    dodgeCooldownTimer: 0,
+    dodgeShiftY: 0
+  };
+
+  let curX = -totalW / 2;
+
+  const sternObj = bp.stern || { w: sternW, h: 38, hp: 0, type: 'empty' };
+  ship.parts.push({ ...sternObj, relX: curX + sternW / 2, relY: -15, maxHp: sternObj.hp, hp: sternObj.hp, destroyed: false });
+  curX += sternW;
+
+  centersList.forEach((cObj, idx) => {
+    ship.parts.push({
+      ...cObj,
+      centerIndex: idx,
+      relX: curX + cObj.w / 2,
+      relY: -16,
+      maxHp: cObj.hp,
+      hp: cObj.hp,
+      destroyed: false
+    });
+    curX += cObj.w;
+  });
+
+  const bowObj = bp.bow || { w: bowW, h: 40, hp: 0, type: 'empty' };
+  ship.parts.push({ ...bowObj, relX: curX + bowW / 2, relY: -16, maxHp: bowObj.hp, hp: bowObj.hp, destroyed: false });
+
+  bp.engines.forEach(eng => {
+    ship.parts.push({ ...eng, relX: eng.slotX, relY: -12, maxHp: eng.hp, hp: eng.hp, destroyed: false });
+  });
+  bp.ammos.forEach(am => {
+    ship.parts.push({ ...am, relX: am.slotX, relY: -12, maxHp: am.hp, hp: am.hp, destroyed: false });
+  });
+
+  bp.deck.forEach(d => {
+    const hullTop = -36;
+    ship.parts.push({
+      ...d,
+      relX: d.relX,
+      relY: hullTop - d.h / 2,
+      maxHp: d.hp,
+      hp: d.hp,
+      destroyed: false,
+      cooldown: 0,
+      muzzleFlash: 0,
+      aimAngle: dir === 1 ? -0.25 : Math.PI + 0.25
+    });
+  });
+
+  return ship;
+}
+
+function getFlightDeckEntries(ship) {
+  if (!ship || !ship.flightDecks || !ship.flightDecks.length) return [];
+  const entries = [];
+  ship.flightDecks.forEach(fd => {
+    let host = null;
+    if (fd.hullType === 'stern') host = ship.parts.find(p => p.type === 'stern');
+    else if (fd.hullType === 'bow') host = ship.parts.find(p => p.type === 'bow');
+    else if (fd.hullType === 'center') {
+      host = ship.parts.find(p => p.type === 'center' && p.centerIndex === fd.centerIndex);
+    }
+    if (host) entries.push({ host, fd });
+  });
+  return entries;
+}
+
+// ==================== АВІАЦІЯ: СТВОРЕННЯ ТА ЛОГІКА ====================
+function initShipAircrafts(ship) {
+  const list = [];
+  // 1-й рівень літака — пускова установка (1 біплан 500 ХП)
+  ship.parts.forEach((p, idx) => {
+    if (p.type === 'catapult' && p.hp > 0) {
+      list.push({
+        id: `cat_${idx}`,
+        ownerShip: ship,
+        hostPart: p,
+        isFlightDeck: false,
+        lvl: 1,
+        name: 'Біплан',
+        maxHp: 500,
+        hp: 500,
+        state: 'ready',
+        reloadTimer: 0,
+        fireTimer: 0,
+        ammoLeft: 0,
+        loadoutKey: 'mg',
+        x: ship.x + p.relX * ship.dir,
+        y: ship.y - 44,
+        targetX: 0,
+        targetY: 0,
+        dir: ship.dir,
+        orbitAngle: idx * 1.3
+      });
+    }
+  });
+
+  // 2–5 рівні літака — злітні полотна
+  const fdEntries = getFlightDeckEntries(ship);
+  fdEntries.forEach(({ host, fd }, fdIdx) => {
+    if (host && host.hp > 0) {
+      const count = fd.planeCount || 2;
+      const pHp = fd.planeHp || 750;
+      const deckLvl = fd.deckLvl || 2;
+      for (let i = 0; i < count; i++) {
+        const slotOffset = (i - (count - 1) / 2) * 24;
+        list.push({
+          id: `fd_${fdIdx}_${i}`,
+          ownerShip: ship,
+          hostPart: host,
+          isFlightDeck: true,
+          slotOffset,
+          lvl: deckLvl,
+          name: `Літак Рів.${deckLvl}`,
+          maxHp: pHp,
+          hp: pHp,
+          state: 'ready',
+          reloadTimer: 0,
+          fireTimer: 0,
+          ammoLeft: 0,
+          loadoutKey: 'mg',
+          x: ship.x + (host.relX + slotOffset) * ship.dir,
+          y: ship.y - 42,
+          targetX: 0,
+          targetY: 0,
+          dir: ship.dir,
+          orbitAngle: (fdIdx * 3 + i) * 1.4
+        });
+      }
+    }
+  });
+  return list;
+}
+
+// ==================== ГЕНЕРАЦІЯ ВОРОГА ПО КЛАСУ І СКЛАДНОСТІ ====================
+function generateEnemyBlueprint(enemyClass, diffKey) {
+  const diff = DIFFICULTY_SETTINGS[diffKey];
+  const tier = diffKey === 'easy' ? 2 : (diffKey === 'normal' ? 3 : 5);
+  const scalePart = (id, extraHp = 0) => {
+    const base = { ...PARTS_DB.find(p => p.id === id) };
+    base.hp = Math.round((base.hp + extraHp) * diff.enemyHpMult);
+    if (base.dmg) base.dmg = Math.round(base.dmg * diff.enemyDmgMult);
+    if (base.reload) base.reload = +(base.reload * diff.enemyReloadMult).toFixed(2);
+    return base;
+  };
+
+  if (enemyClass === 'destroyer') {
+    return {
+      stern: scalePart(`stern_${tier}`, 400),
+      centers: [scalePart(`center_${tier}`, 500), scalePart(`center_${tier}`, 500)],
+      bow: scalePart(`bow_${tier}`, 400),
+      engines: [
+        { ...scalePart(`engine_${tier}`, 200), slotX: -70 },
+        { ...scalePart(`engine_${tier}`, 200), slotX: 70 }
+      ],
+      ammos: [
+        { ...scalePart(`ammo_${tier}`, 250), slotX: -155 },
+        { ...scalePart(`ammo_${tier}`, 250), slotX: 155 }
+      ],
+      deck: [
+        { ...scalePart(`turret_${tier}`, 300), relX: -210 },
+        { ...scalePart(`torp_${tier}`, 300), relX: -155 },
+        { ...scalePart(`aa_${tier}`, 300), relX: -105 },
+        { ...scalePart(`funnel_${tier}`, 250), relX: -60 },
+        { ...scalePart(`super_${tier}`, 300), relX: -10 },
+        { ...scalePart(`torp_${tier}`, 300), relX: 45 },
+        { ...scalePart(`aa_${tier}`, 300), relX: 95 },
+        { ...scalePart(`torp_${tier}`, 300), relX: 145 },
+        { ...scalePart(`turret_${tier}`, 300), relX: 205 }
+      ],
+      flightDecks: []
+    };
+  }
+
+  if (enemyClass === 'carrier') {
+    const deckDef = PARTS_DB.find(p => p.id === `air_deck_${tier}`) || PARTS_DB.find(p => p.id === 'air_deck_2');
+    const flightDecks = diffKey === 'easy'
+      ? [{ hullType: 'center', centerIndex: 1, deckLvl: deckDef.lvl, planeHp: deckDef.planeHp, planeCount: deckDef.planeCount }]
+      : (diffKey === 'normal'
+          ? [
+              { hullType: 'center', centerIndex: 0, deckLvl: deckDef.lvl, planeHp: deckDef.planeHp, planeCount: deckDef.planeCount },
+              { hullType: 'center', centerIndex: 1, deckLvl: deckDef.lvl, planeHp: deckDef.planeHp, planeCount: deckDef.planeCount }
+            ]
+          : [
+              { hullType: 'center', centerIndex: 0, deckLvl: deckDef.lvl, planeHp: deckDef.planeHp, planeCount: deckDef.planeCount },
+              { hullType: 'center', centerIndex: 1, deckLvl: deckDef.lvl, planeHp: deckDef.planeHp, planeCount: deckDef.planeCount },
+              { hullType: 'center', centerIndex: 2, deckLvl: deckDef.lvl, planeHp: deckDef.planeHp, planeCount: deckDef.planeCount }
+            ]);
+
+    return {
+      stern: scalePart(`stern_${tier}`, 700),
+      centers: [scalePart(`center_${tier}`, 800), scalePart(`center_${tier}`, 800), scalePart(`center_${tier}`, 800)],
+      bow: scalePart(`bow_${tier}`, 700),
+      engines: [
+        { ...scalePart(`engine_${tier}`, 250), slotX: -85 },
+        { ...scalePart(`engine_${tier}`, 250), slotX: 85 }
+      ],
+      ammos: [
+        { ...scalePart(`ammo_${tier}`, 350), slotX: -195 },
+        { ...scalePart(`ammo_${tier}`, 350), slotX: 195 }
+      ],
+      deck: [
+        { ...scalePart(`aa_${tier}`, 400), relX: -275 },
+        { ...scalePart(`super_${tier}`, 500), relX: -215 },
+        { ...scalePart(`funnel_${tier}`, 400), relX: -160 },
+        { ...scalePart(`aa_${tier}`, 400), relX: 215 },
+        { ...scalePart(`turret_${tier}`, 500), relX: 280 }
+      ],
+      flightDecks
+    };
+  }
+
+  // КРЕЙСЕР: гармати, зенітки і 2 пускові установки 1-го рівня (2 літаки 1-го рівня)
+  return {
+    stern: scalePart(`stern_${tier}`, 600),
+    centers: [scalePart(`center_${tier}`, 700), scalePart(`center_${tier}`, 700), scalePart(`center_${tier}`, 700)],
+    bow: scalePart(`bow_${tier}`, 600),
+    engines: [
+      { ...scalePart(`engine_${tier}`, 250), slotX: -85 },
+      { ...scalePart(`engine_${tier}`, 250), slotX: 85 }
+    ],
+    ammos: [
+      { ...scalePart(`ammo_${tier}`, 300), slotX: -190 },
+      { ...scalePart(`ammo_${tier}`, 300), slotX: 190 }
+    ],
+    deck: [
+      { ...scalePart(`turret_${tier}`, 500), relX: -285 },
+      { ...scalePart(`turret_${tier}`, 500), relX: -225 },
+      { ...scalePart(`aa_${tier}`, 400), relX: -170 },
+      { ...scalePart('air_cat_1', 200), relX: -115 },
+      { ...scalePart(`funnel_${tier}`, 400), relX: -60 },
+      { ...scalePart(`super_${tier}`, 500), relX: 0 },
+      { ...scalePart('air_cat_1', 200), relX: 65 },
+      { ...scalePart(`aa_${tier}`, 400), relX: 125 },
+      { ...scalePart(`turret_${tier}`, 500), relX: 205 },
+      { ...scalePart(`turret_${tier}`, 500), relX: 275 }
+    ],
+    flightDecks: []
+  };
+}
+
+// ==================== УВОРОТ ВІД ТОРПЕД ====================
+function activateTorpedoDodge() {
+  if (!playerShip || playerShip.sinking || gameOver) return;
+  if (playerShip.dodgePendingTimer > 0 || playerShip.dodgeActiveTimer > 0 || playerShip.dodgeCooldownTimer > 0) return;
+
+  playerShip.dodgePendingTimer = DODGE_DELAY_SEC;
+  playerShip.dodgeCooldownTimer = DODGE_COOLDOWN_SEC;
+}
+
+// ==================== ПЕРЕМИКАННЯ РЕЖИМІВ ====================
+document.getElementById('btn-battle').onclick = () => {
+  if (!playerBlueprint.stern || playerBlueprint.centers.length === 0 || !playerBlueprint.bow) {
+    alert('Встановіть Корму, хоча б 1 Центр корпусу та Ніс!');
+    return;
+  }
+  if (playerBlueprint.engines.length === 0 || playerBlueprint.ammos.length === 0) {
+    alert('Встановіть хоча б 1 Двигун та 1 Боєукладку у внутрішні слоти!');
+    return;
+  }
+
+  const enemyClass = document.getElementById('enemy-class-select').value;
+  const diffKey = document.getElementById('difficulty-select').value;
+  const diff = DIFFICULTY_SETTINGS[diffKey];
+
+  mode = 'battle';
+  gameOver = false;
+  shells = [];
+  torpedoes = [];
+  rockets = [];
+  bombs = [];
+  particles = [];
+
+  document.getElementById('palette').style.display = 'none';
+  document.getElementById('builder-hint').style.display = 'none';
+  document.getElementById('btn-preset').style.display = 'none';
+  document.getElementById('btn-clear').style.display = 'none';
+  document.getElementById('btn-battle').style.display = 'none';
+  document.getElementById('enemy-class-select').disabled = true;
+  document.getElementById('difficulty-select').disabled = true;
+  document.getElementById('btn-to-builder').style.display = 'inline-block';
+  document.getElementById('battle-hud').style.display = 'flex';
+  document.getElementById('weapon-bar').style.display = 'flex';
+  document.getElementById('game-over-modal').style.display = 'none';
+  document.getElementById('enemy-title').textContent = `${ENEMY_CLASS_NAMES[enemyClass]} (${diff.label})`;
+
+  playerShip = buildShipEntity(playerBlueprint, 350 * PX_PER_METER, 1, true);
+  enemyShip = buildShipEntity(generateEnemyBlueprint(enemyClass, diffKey), 1550 * PX_PER_METER, -1, false);
+
+  aircrafts = [
+    ...initShipAircrafts(playerShip),
+    ...initShipAircrafts(enemyShip)
+  ];
+
+  updateLoadoutButtonLabels();
+  camera.x = playerShip.x + 220;
+  camera.offsetX = 220;
+  camera.zoom = 1.0;
+};
+
+function returnToBuilder() {
+  mode = 'builder';
+  canvas.style.cursor = 'default';
+  document.getElementById('palette').style.display = 'flex';
+  document.getElementById('builder-hint').style.display = 'block';
+  document.getElementById('btn-preset').style.display = 'inline-block';
+  document.getElementById('btn-clear').style.display = 'inline-block';
+  document.getElementById('btn-battle').style.display = 'inline-block';
+  document.getElementById('enemy-class-select').disabled = false;
+  document.getElementById('difficulty-select').disabled = false;
+  document.getElementById('btn-to-builder').style.display = 'none';
+  document.getElementById('battle-hud').style.display = 'none';
+  document.getElementById('weapon-bar').style.display = 'none';
+  document.getElementById('game-over-modal').style.display = 'none';
+}
+document.getElementById('btn-to-builder').onclick = returnToBuilder;
+
+function selectWeapon(w) {
+  activeWeapon = w;
+  document.getElementById('w-main').classList.toggle('active', w === 'main');
+  document.getElementById('w-torp').classList.toggle('active', w === 'torp');
+  document.getElementById('w-air').classList.toggle('active', w === 'air');
+
+  const subRow = document.getElementById('aircraft-loadout-row');
+  subRow.style.display = (w === 'air') ? 'flex' : 'none';
+  updateLoadoutButtonLabels();
+}
+
+function selectLoadout(key) {
+  activeLoadout = key;
+  ['mg', 'bomb', 'torp', 'rocket'].forEach(k => {
+    document.getElementById(`sub-${k}`).classList.toggle('active', k === key);
+  });
+}
+
+function updateLoadoutButtonLabels() {
+  if (!playerShip) return;
+  const pPlanes = aircrafts.filter(a => a.ownerShip === playerShip && a.state !== 'destroyed');
+  const maxLvl = pPlanes.length ? Math.max(...pPlanes.map(p => p.lvl)) : 1;
+  const cfg = AIRCRAFT_LOADOUTS[maxLvl] || AIRCRAFT_LOADOUTS[1];
+  document.getElementById('sub-mg').textContent = `1. ${cfg.mg.name}`;
+  document.getElementById('sub-bomb').textContent = `2. ${cfg.bomb.name}`;
+  document.getElementById('sub-torp').textContent = `3. ${cfg.torp.name}`;
+  document.getElementById('sub-rocket').textContent = `4. ${cfg.rocket.name} (поза ППО)`;
+}
+
+// ==================== ВВІД КОРИСТУВАЧА ТА КАМЕРА ====================
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (mode === 'battle') {
+    if (e.code === 'Digit1') selectWeapon('main');
+    if (e.code === 'Digit2') selectWeapon('torp');
+    if (e.code === 'Digit3') selectWeapon('air');
+    if (e.code === 'KeyF') activateTorpedoDodge();
+    if (activeWeapon === 'air') {
+      if (e.code === 'KeyZ') selectLoadout('mg');
+      if (e.code === 'KeyX') selectLoadout('bomb');
+      if (e.code === 'KeyC') selectLoadout('torp');
+      if (e.code === 'KeyV') selectLoadout('rocket');
+    }
+  }
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+canvas.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  mouse.x = e.clientX - rect.left;
+  mouse.y = e.clientY - rect.top;
+
+  if (mode === 'battle' && mouse.rightDown) {
+    const dx = (mouse.x - mouse.lastX) / camera.zoom;
+    camera.offsetX = Math.max(-700, Math.min(2800, camera.offsetX - dx));
+  }
+  mouse.lastX = mouse.x;
+  mouse.lastY = mouse.y;
+
+  if (mode === 'battle') {
+    mouse.worldX = camera.x + (mouse.x - canvas.width / 2) / camera.zoom;
+    mouse.worldY = camera.y + (mouse.y - canvas.height / 2) / camera.zoom;
+  }
+});
+
+canvas.addEventListener('wheel', e => {
+  if (mode === 'battle') {
+    camera.zoom = Math.max(0.4, Math.min(1.6, camera.zoom - e.deltaY * 0.0008));
+  }
+});
+
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+canvas.addEventListener('mousedown', e => {
+  mouse.lastX = mouse.x;
+  mouse.lastY = mouse.y;
+  if (mode === 'builder') {
+    handleBuilderClick(e);
+  } else if (mode === 'battle') {
+    if (e.button === 0) {
+      mouse.down = true;
+      firePlayerWeapons();
+    } else if (e.button === 2) {
+      mouse.rightDown = true;
+    }
+  }
+});
+window.addEventListener('mouseup', e => {
+  if (e.button === 0) mouse.down = false;
+  if (e.button === 2) mouse.rightDown = false;
+});
+
+function getHullSlotAtRelX(relX) {
+  const { sternW, centersList, totalW } = getHullDimensions(playerBlueprint);
+  let curX = -totalW / 2;
+  if (relX >= curX && relX < curX + sternW) {
+    return { hullType: 'stern' };
+  }
+  curX += sternW;
+  for (let i = 0; i < centersList.length; i++) {
+    if (relX >= curX && relX < curX + centersList[i].w) {
+      return { hullType: 'center', centerIndex: i };
+    }
+    curX += centersList[i].w;
+  }
+  return { hullType: 'bow' };
+}
+
+function handleBuilderClick(e) {
+  const cx = canvas.width / 2;
+  const cy = SHIP_DRAFT_Y;
+  const relX = mouse.x - cx;
+  const relY = mouse.y - cy;
+
+  if (e.button === 2) {
+    if (playerBlueprint.flightDecks.length > 0 && Math.abs(relY + 38) < 14) {
+      const slot = getHullSlotAtRelX(relX);
+      const idx = playerBlueprint.flightDecks.findIndex(fd =>
+        fd.hullType === slot.hullType && (slot.hullType !== 'center' || fd.centerIndex === slot.centerIndex)
+      );
+      if (idx !== -1) {
+        playerBlueprint.flightDecks.splice(idx, 1);
+        return;
+      }
+    }
+    for (let i = playerBlueprint.deck.length - 1; i >= 0; i--) {
+      const d = playerBlueprint.deck[i];
+      if (Math.abs(relX - d.relX) < d.w / 2 + 6 && Math.abs(relY - (-36 - d.h / 2)) < d.h / 2 + 6) {
+        playerBlueprint.deck.splice(i, 1);
+        return;
+      }
+    }
+    for (let i = playerBlueprint.engines.length - 1; i >= 0; i--) {
+      if (Math.abs(relX - playerBlueprint.engines[i].slotX) < 34 && Math.abs(relY + 12) < 18) {
+        playerBlueprint.engines.splice(i, 1);
+        return;
+      }
+    }
+    for (let i = playerBlueprint.ammos.length - 1; i >= 0; i--) {
+      if (Math.abs(relX - playerBlueprint.ammos[i].slotX) < 34 && Math.abs(relY + 12) < 18) {
+        playerBlueprint.ammos.splice(i, 1);
+        return;
+      }
+    }
+    if (playerBlueprint.centers.length > 0 && Math.abs(relY + 16) < 24) {
+      const { sternW, centersList, totalW } = getHullDimensions(playerBlueprint);
+      let scanX = -totalW / 2 + sternW;
+      for (let i = 0; i < centersList.length; i++) {
+        const cw = centersList[i].w;
+        if (relX >= scanX && relX <= scanX + cw) {
+          playerBlueprint.flightDecks = playerBlueprint.flightDecks
+            .filter(fd => !(fd.hullType === 'center' && fd.centerIndex === i))
+            .map(fd => (fd.hullType === 'center' && fd.centerIndex > i)
+              ? { ...fd, centerIndex: fd.centerIndex - 1 }
+              : fd
+            );
+          playerBlueprint.centers.splice(i, 1);
+          return;
+        }
+        scanX += cw;
+      }
+    }
+    return;
+  }
+
+  const p = selectedPartDef;
+  if (p.type === 'stern') {
+    playerBlueprint.stern = { ...p };
+  } else if (p.type === 'center') {
+    if (playerBlueprint.centers.length >= 4) {
+      alert('Максимум 4 центральні секції корпусу!');
+      return;
+    }
+    playerBlueprint.centers.push({ ...p });
+  } else if (p.type === 'bow') {
+    playerBlueprint.bow = { ...p };
+  } else if (p.type === 'flightdeck') {
+    if (!playerBlueprint.stern || playerBlueprint.centers.length === 0 || !playerBlueprint.bow) {
+      return alert('Спочатку встановіть частини корпусу (Корму, Центр, Ніс)!');
+    }
+    const chosenHull = getHullSlotAtRelX(relX);
+    const alreadyExists = playerBlueprint.flightDecks.some(fd =>
+      fd.hullType === chosenHull.hullType &&
+      (chosenHull.hullType !== 'center' || fd.centerIndex === chosenHull.centerIndex)
+    );
+    if (alreadyExists) {
+      alert('На цій частині корпусу вже встановлено злітне полотно! Оберіть іншу секцію корпусу.');
+      return;
+    }
+    playerBlueprint.flightDecks.push({
+      ...chosenHull,
+      deckLvl: p.lvl,
+      planeHp: p.planeHp,
+      planeCount: p.planeCount
+    });
+  } else if (p.type === 'engine') {
+    if (playerBlueprint.centers.length === 0) return alert('Спочатку додайте хоча б 1 Центр корпусу!');
+    const { centersTotalW } = getHullDimensions(playerBlueprint);
+    const offset = Math.max(55, Math.min(110, centersTotalW * 0.25));
+    const slotX = relX < 0 ? -offset : offset;
+    playerBlueprint.engines = playerBlueprint.engines.filter(m => Math.sign(m.slotX) !== Math.sign(slotX));
+    playerBlueprint.ammos = playerBlueprint.ammos.filter(m => Math.abs(m.slotX - slotX) > 35);
+    playerBlueprint.engines.push({ ...p, slotX });
+  } else if (p.type === 'ammo') {
+    if (playerBlueprint.centers.length === 0) return alert('Спочатку додайте хоча б 1 Центр корпусу!');
+    const { centersTotalW } = getHullDimensions(playerBlueprint);
+    const offset = Math.max(125, Math.min(220, centersTotalW * 0.55));
+    const slotX = relX < 0 ? -offset : offset;
+    playerBlueprint.ammos = playerBlueprint.ammos.filter(m => Math.sign(m.slotX) !== Math.sign(slotX));
+    playerBlueprint.engines = playerBlueprint.engines.filter(m => Math.abs(m.slotX - slotX) > 35);
+    playerBlueprint.ammos.push({ ...p, slotX });
+  } else {
+    if (!playerBlueprint.stern || playerBlueprint.centers.length === 0 || !playerBlueprint.bow) {
+      return alert('Спочатку зберіть корпус (Корму, Центр, Ніс)!');
+    }
+    const { totalW } = getHullDimensions(playerBlueprint);
+    const maxW = totalW / 2 - 20;
+    const clampedX = Math.max(-maxW, Math.min(maxW, relX));
+    playerBlueprint.deck.push({ ...p, relX: clampedX });
+  }
+}
+
+// ==================== СТРІЛЬБА ТА ЗАПУСК ЛІТАКІВ ====================
+function firePlayerWeapons() {
+  if (!playerShip || playerShip.sinking || gameOver) return;
+
+  if (activeWeapon === 'torp') {
+    playerShip.parts.forEach(part => {
+      if (part.type === 'torpedo' && part.hp > 0 && part.cooldown <= 0) {
+        spawnTorpedo(playerShip, part.relX, part.dmg, part.speed || 380, mouse.worldX);
+        part.cooldown = part.reload;
+        part.muzzleFlash = 0.16;
+      }
+    });
+    return;
+  }
+
+  if (activeWeapon === 'air') {
+    const readyPlane = aircrafts.find(a => a.ownerShip === playerShip && a.state === 'ready');
+    if (readyPlane) {
+      launchAircraft(readyPlane, mouse.worldX, mouse.worldY, activeLoadout);
+    } else {
+      aircrafts.forEach(a => {
+        if (a.ownerShip === playerShip && a.state === 'attacking') {
+          a.targetX = mouse.worldX;
+          a.targetY = mouse.worldY;
+        }
+      });
+    }
+    return;
+  }
+
+  playerShip.parts.forEach(part => {
+    if (part.type === 'turret' && part.hp > 0 && part.cooldown <= 0) {
+      spawnShell(playerShip, part, mouse.worldX, mouse.worldY);
+      part.cooldown = part.reload;
+      part.muzzleFlash = 0.14;
+    }
+  });
+}
+
+function launchAircraft(plane, targetX, targetY, loadoutKey) {
+  if (!plane.hostPart || plane.hostPart.hp <= 0) {
+    plane.state = 'destroyed';
+    return;
+  }
+  const spec = (AIRCRAFT_LOADOUTS[plane.lvl] || AIRCRAFT_LOADOUTS[1])[loadoutKey];
+  plane.state = 'attacking';
+  plane.loadoutKey = loadoutKey;
+  plane.ammoLeft = spec.ammo;
+  plane.fireTimer = 0.2;
+  plane.targetX = targetX;
+  plane.targetY = targetY;
+
+  const startOffset = plane.isFlightDeck ? (plane.hostPart.relX + plane.slotOffset) : plane.hostPart.relX;
+  plane.x = plane.ownerShip.x + startOffset * plane.ownerShip.dir;
+  plane.y = plane.ownerShip.y - 44;
+}
+
+function spawnTorpedo(ship, relX, dmg, speed, targetWorldX) {
+  const worldX = ship.x + relX * ship.dir;
+  const dir = targetWorldX >= worldX ? 1 : -1;
+
+  torpedoes.push({
+    ownerPlayer: ship.isPlayer,
+    x: worldX + dir * 24,
+    y: WATER_Y + 4,
+    dir,
+    speed,
+    dmg,
+    rangeLeft: 1450 * PX_PER_METER
+  });
+
+  for (let i = 0; i < 12; i++) {
+    particles.push({
+      x: worldX + dir * 24,
+      y: WATER_Y + 2,
+      vx: (Math.random() - 0.5) * 90,
+      vy: -Math.random() * 140,
+      life: 0.45,
+      maxLife: 0.45,
+      size: 5,
+      color: '#e0f2fe'
+    });
+  }
+}
+
+function spawnShell(ship, turret, targetX, targetY) {
+  const worldX = ship.x + turret.relX * ship.dir;
+  const worldY = ship.y + ship.sinkY + turret.relY;
+
+  const dx = targetX - worldX;
+  const dy = targetY - worldY;
+  const dist = Math.hypot(dx, dy);
+
+  const g = 270;
+  const speed = 960;
+  const flightTime = Math.max(0.15, dist / speed);
+
+  const vx = dx / flightTime + (Math.random() - 0.5) * 16;
+  const vy = (dy - 0.5 * g * flightTime * flightTime) / flightTime + (Math.random() - 0.5) * 14;
+
+  turret.aimAngle = Math.atan2(vy, vx);
+
+  shells.push({
+    ownerPlayer: ship.isPlayer,
+    x: worldX + Math.cos(turret.aimAngle) * 26,
+    y: worldY + Math.sin(turret.aimAngle) * 26,
+    vx,
+    vy,
+    g,
+    dmg: turret.dmg,
+    trail: []
+  });
+
+  for (let i = 0; i < 14; i++) {
+    particles.push({
+      x: worldX + Math.cos(turret.aimAngle) * 26,
+      y: worldY + Math.sin(turret.aimAngle) * 26,
+      vx: vx * 0.18 + (Math.random() - 0.5) * 100,
+      vy: vy * 0.18 + (Math.random() - 0.5) * 100,
+      life: 0.25,
+      maxLife: 0.25,
+      size: 8,
+      color: i % 2 === 0 ? '#fde047' : '#f97316'
+    });
+  }
+}
+
+// ==================== ОНОВЛЕННЯ БОЮ, УВОРОТУ, АВІАЦІЇ ТА ППО ====================
+function updateBattle(dt) {
+  const camMoveSpeed = 750 / camera.zoom;
+  if (keys['KeyQ']) camera.offsetX = Math.max(-700, camera.offsetX - camMoveSpeed * dt);
+  if (keys['KeyE']) camera.offsetX = Math.min(2800, camera.offsetX + camMoveSpeed * dt);
+  if (keys['KeyR']) camera.offsetX += (220 - camera.offsetX) * 6 * dt;
+
+  camera.x += (playerShip.x + camera.offsetX - camera.x) * 7 * dt;
+  camera.y += (WATER_Y - 50 - camera.y) * 7 * dt;
+
+  mouse.worldX = camera.x + (mouse.x - canvas.width / 2) / camera.zoom;
+  mouse.worldY = camera.y + (mouse.y - canvas.height / 2) / camera.zoom;
+
+  updateShipPhysics(playerShip, dt, true);
+  updateShipPhysics(enemyShip, dt, false);
+  updateAircraftsAndAA(dt);
+
+  for (let i = shells.length - 1; i >= 0; i--) {
+    const s = shells[i];
+    s.trail.push({ x: s.x, y: s.y });
+    if (s.trail.length > 18) s.trail.shift();
+
+    s.vy += s.g * dt;
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+
+    const targetShip = s.ownerPlayer ? enemyShip : playerShip;
+    let hit = false;
+
+    if (!targetShip.sinking) {
+      for (let p of targetShip.parts) {
+        if (p.hp <= 0) continue;
+        const px = targetShip.x + p.relX * targetShip.dir;
+        const py = targetShip.y + targetShip.sinkY + targetShip.dodgeShiftY + p.relY;
+
+        if (Math.abs(s.x - px) <= p.w / 2 + 4 && Math.abs(s.y - py) <= p.h / 2 + 4) {
+          applyDamage(targetShip, p, s.dmg, s.x, s.y, false);
+          hit = true;
+          break;
+        }
+      }
+    }
+
+    if (hit) {
+      shells.splice(i, 1);
+      continue;
+    }
+
+    if (s.y >= WATER_Y) {
+      for (let k = 0; k < 15; k++) {
+        particles.push({
+          x: s.x,
+          y: WATER_Y,
+          vx: (Math.random() - 0.5) * 110,
+          vy: -Math.random() * 230,
+          life: 0.55,
+          maxLife: 0.55,
+          size: 7,
+          color: '#f0f9ff'
+        });
+      }
+      shells.splice(i, 1);
+    }
+  }
+
+  for (let i = bombs.length - 1; i >= 0; i--) {
+    const b = bombs[i];
+    b.vy += 380 * dt;
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+
+    const targetShip = b.ownerPlayer ? enemyShip : playerShip;
+    let hit = false;
+    if (!targetShip.sinking) {
+      for (let p of targetShip.parts) {
+        if (p.hp <= 0) continue;
+        const px = targetShip.x + p.relX * targetShip.dir;
+        const py = targetShip.y + targetShip.sinkY + targetShip.dodgeShiftY + p.relY;
+        if (Math.abs(b.x - px) <= p.w / 2 + 8 && Math.abs(b.y - py) <= p.h / 2 + 8) {
+          applyDamage(targetShip, p, b.dmg, b.x, b.y, true);
+          hit = true;
+          break;
+        }
+      }
+    }
+    if (hit || b.y >= WATER_Y) {
+      for (let k = 0; k < 24; k++) {
+        particles.push({
+          x: b.x, y: Math.min(b.y, WATER_Y),
+          vx: (Math.random() - 0.5) * 200,
+          vy: -Math.random() * 240,
+          life: 0.65, maxLife: 0.65, size: 11,
+          color: hit ? '#f97316' : '#e0f2fe'
+        });
+      }
+      bombs.splice(i, 1);
+    }
+  }
+
+  for (let i = rockets.length - 1; i >= 0; i--) {
+    const r = rockets[i];
+    r.x += r.vx * dt;
+    r.y += r.vy * dt;
+    particles.push({
+      x: r.x, y: r.y,
+      vx: -r.vx * 0.1, vy: -r.vy * 0.1,
+      life: 0.3, maxLife: 0.3, size: 3.5,
+      color: 'rgba(255,255,255,0.8)'
+    });
+
+    const targetShip = r.ownerPlayer ? enemyShip : playerShip;
+    let hit = false;
+    if (!targetShip.sinking) {
+      for (let p of targetShip.parts) {
+        if (p.hp <= 0) continue;
+        const px = targetShip.x + p.relX * targetShip.dir;
+        const py = targetShip.y + targetShip.sinkY + targetShip.dodgeShiftY + p.relY;
+        if (Math.abs(r.x - px) <= p.w / 2 + 6 && Math.abs(r.y - py) <= p.h / 2 + 6) {
+          applyDamage(targetShip, p, r.dmg, r.x, r.y, false);
+          hit = true;
+          break;
+        }
+      }
+    }
+    if (hit || r.y >= WATER_Y || r.x < 0 || r.x > MAP_WIDTH_PX) {
+      rockets.splice(i, 1);
+    }
+  }
+
+  for (let i = torpedoes.length - 1; i >= 0; i--) {
+    const t = torpedoes[i];
+    const step = t.speed * dt;
+    t.x += t.dir * step;
+    t.rangeLeft -= step;
+
+    if (Math.random() < 0.7) {
+      particles.push({
+        x: t.x - t.dir * 16,
+        y: WATER_Y + 2,
+        vx: -t.dir * 25 + (Math.random() - 0.5) * 15,
+        vy: -5 - Math.random() * 12,
+        life: 0.65,
+        maxLife: 0.65,
+        size: 4 + Math.random() * 3,
+        color: 'rgba(240, 249, 255, 0.75)'
+      });
+    }
+
+    const targetShip = t.ownerPlayer ? enemyShip : playerShip;
+    let torpHit = false;
+
+    const isDodgingNow = targetShip.dodgeActiveTimer > 0;
+    if (!targetShip.sinking && !isDodgingNow) {
+      for (let p of targetShip.parts) {
+        if (p.hp <= 0) continue;
+        if (!['stern', 'center', 'bow', 'engine', 'ammo'].includes(p.type)) continue;
+        const px = targetShip.x + p.relX * targetShip.dir;
+        if (Math.abs(t.x - px) <= p.w / 2 + 6) {
+          applyDamage(targetShip, p, t.dmg, t.x, WATER_Y - 4, true);
+          torpHit = true;
+          break;
+        }
+      }
+    }
+
+    if (torpHit || t.rangeLeft <= 0 || t.x < 0 || t.x > MAP_WIDTH_PX) {
+      torpedoes.splice(i, 1);
+    }
+  }
+
+  [playerShip, enemyShip].forEach(ship => {
+    if (!ship) return;
+    ship.parts.forEach(p => {
+      if (p.type === 'funnel' && p.hp > 0 && Math.random() < 0.55) {
+        particles.push({
+          x: ship.x + p.relX * ship.dir + (Math.random() - 0.5) * 10,
+          y: ship.y + ship.sinkY + ship.dodgeShiftY + p.relY - p.h / 2,
+          vx: -ship.vx * 0.25 + (Math.random() - 0.5) * 16,
+          vy: -46 - Math.random() * 26,
+          life: 2.4,
+          maxLife: 2.4,
+          size: 10 + Math.random() * 6,
+          color: 'rgba(24, 27, 33, 0.72)',
+          isSmoke: true
+        });
+      }
+    });
+
+    if (ship.sinking && Math.random() < 0.85) {
+      const rx = (Math.random() - 0.5) * ship.totalW * 0.7;
+      particles.push({
+        x: ship.x + rx,
+        y: ship.y + ship.sinkY - 16,
+        vx: (Math.random() - 0.5) * 25,
+        vy: -55 - Math.random() * 45,
+        life: 1.5,
+        maxLife: 1.5,
+        size: 12 + Math.random() * 12,
+        color: Math.random() > 0.35 ? 'rgba(20, 22, 26, 0.85)' : '#f97316',
+        isSmoke: true
+      });
+    }
+  });
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const pt = particles[i];
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    if (pt.isSmoke) pt.size += 10 * dt;
+    pt.life -= dt;
+    if (pt.life <= 0) particles.splice(i, 1);
+  }
+
+  updateHUD();
+}
+
+function updateAircraftsAndAA(dt) {
+  aircrafts.forEach(plane => {
+    if (plane.state === 'destroyed') return;
+
+    if (!plane.hostPart || plane.hostPart.hp <= 0) {
+      if (plane.state === 'ready' || plane.state === 'reloading') {
+        plane.state = 'destroyed';
+        return;
+      }
+    }
+
+    const ship = plane.ownerShip;
+    const enemy = ship.isPlayer ? enemyShip : playerShip;
+    const dockOffset = plane.isFlightDeck ? (plane.hostPart.relX + plane.slotOffset) : plane.hostPart.relX;
+    const dockX = ship.x + dockOffset * ship.dir;
+    const dockY = ship.y + ship.sinkY + ship.dodgeShiftY - 42;
+
+    if (plane.state === 'ready') {
+      plane.x = dockX;
+      plane.y = dockY;
+      plane.dir = ship.dir;
+    } else if (plane.state === 'reloading') {
+      plane.x = dockX;
+      plane.y = dockY;
+      plane.dir = ship.dir;
+      plane.reloadTimer -= dt;
+      if (plane.reloadTimer <= 0) {
+        plane.state = 'ready';
+      }
+    } else if (plane.state === 'attacking') {
+      const spec = (AIRCRAFT_LOADOUTS[plane.lvl] || AIRCRAFT_LOADOUTS[1])[plane.loadoutKey];
+      const speed = 275 + plane.lvl * 25;
+
+      const enemyCenterX = enemy.x;
+      const safeDist = AA_ZONE_RADIUS + 95;
+      let desiredX = plane.targetX || enemyCenterX;
+      let desiredY = WATER_Y - 195;
+
+      if (spec.safeRange) {
+        const approachDir = plane.x < enemyCenterX ? -1 : 1;
+        desiredX = enemyCenterX + approachDir * safeDist;
+        desiredY = WATER_Y - 235;
+      } else {
+        plane.orbitAngle += dt * 1.9;
+        desiredX = enemyCenterX + Math.cos(plane.orbitAngle) * 140;
+        desiredY = WATER_Y - 165 + Math.sin(plane.orbitAngle * 2) * 22;
+      }
+
+      const dx = desiredX - plane.x;
+      const dy = desiredY - plane.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist > 8) {
+        plane.x += (dx / dist) * speed * dt;
+        plane.y += (dy / dist) * speed * dt;
+        plane.dir = dx >= 0 ? 1 : -1;
+      } else {
+        plane.dir = enemyCenterX >= plane.x ? 1 : -1;
+      }
+
+      const inFireZone = spec.safeRange
+        ? Math.abs(plane.x - enemyCenterX) <= safeDist + 45
+        : Math.abs(plane.x - enemyCenterX) <= 220;
+
+      if (inFireZone && !enemy.sinking) {
+        plane.fireTimer -= dt;
+        if (plane.fireTimer <= 0 && plane.ammoLeft > 0) {
+          plane.ammoLeft -= 1;
+          plane.fireTimer = spec.rate;
+
+          const aimX = enemyCenterX + (Math.random() - 0.5) * (enemy.totalW * 0.65);
+          const aimY = enemy.y + enemy.dodgeShiftY - 16;
+
+          if (plane.loadoutKey === 'mg') {
+            const ang = Math.atan2(aimY - plane.y, aimX - plane.x);
+            rockets.push({
+              ownerPlayer: ship.isPlayer,
+              x: plane.x, y: plane.y,
+              vx: Math.cos(ang) * 1150,
+              vy: Math.sin(ang) * 1150,
+              dmg: spec.dmg
+            });
+          } else if (plane.loadoutKey === 'bomb') {
+            bombs.push({
+              ownerPlayer: ship.isPlayer,
+              x: plane.x, y: plane.y + 8,
+              vx: (aimX - plane.x) * 0.85,
+              vy: 40,
+              dmg: spec.dmg
+            });
+          } else if (plane.loadoutKey === 'torp') {
+            const dropX = plane.x + (enemyCenterX >= plane.x ? 45 : -45);
+            spawnTorpedo(ship, (dropX - ship.x) * ship.dir, spec.dmg, 410 + plane.lvl * 20, enemyCenterX);
+          } else if (plane.loadoutKey === 'rocket') {
+            const ang = Math.atan2(aimY - plane.y, aimX - plane.x);
+            rockets.push({
+              ownerPlayer: ship.isPlayer,
+              x: plane.x, y: plane.y + 4,
+              vx: Math.cos(ang) * 920,
+              vy: Math.sin(ang) * 920,
+              dmg: spec.dmg
+            });
+          }
+
+          if (plane.ammoLeft <= 0) {
+            plane.state = 'returning';
+          }
+        }
+      }
+    } else if (plane.state === 'returning') {
+      if (!plane.hostPart || plane.hostPart.hp <= 0) {
+        plane.state = 'destroyed';
+        return;
+      }
+      const speed = 290 + plane.lvl * 25;
+      const dx = dockX - plane.x;
+      const dy = dockY - plane.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist > 14) {
+        plane.x += (dx / dist) * speed * dt;
+        plane.y += (dy / dist) * speed * dt;
+        plane.dir = dx >= 0 ? 1 : -1;
+      } else {
+        plane.state = 'reloading';
+        plane.reloadTimer = 10.0;
+      }
+    }
+  });
+
+  [playerShip, enemyShip].forEach(ship => {
+    if (!ship || ship.sinking) return;
+    const hostiles = aircrafts.filter(a => a.ownerShip !== ship && (a.state === 'attacking' || a.state === 'returning'));
+    if (!hostiles.length) return;
+
+    ship.parts.forEach(aa => {
+      if (aa.type !== 'aa' || aa.hp <= 0) return;
+      const aaWorldX = ship.x + aa.relX * ship.dir;
+      const aaWorldY = ship.y + ship.sinkY + ship.dodgeShiftY + aa.relY;
+
+      const targetPlane = hostiles.find(pl => Math.hypot(pl.x - aaWorldX, pl.y - aaWorldY) <= AA_ZONE_RADIUS);
+      if (targetPlane) {
+        aa.aimAngle = Math.atan2(targetPlane.y - aaWorldY, targetPlane.x - aaWorldX);
+        if (aa.cooldown <= 0) {
+          aa.cooldown = aa.reload;
+
+          particles.push({
+            x: aaWorldX + Math.cos(aa.aimAngle) * 18,
+            y: aaWorldY + Math.sin(aa.aimAngle) * 18,
+            vx: Math.cos(aa.aimAngle) * 1300,
+            vy: Math.sin(aa.aimAngle) * 1300,
+            life: 0.28,
+            maxLife: 0.28,
+            size: 2.5,
+            color: '#fde047'
+          });
+
+          const hitProb = aa.hitChance || 0.33;
+          if (Math.random() <= hitProb) {
+            targetPlane.hp -= aa.dmg;
+            for (let k = 0; k < 5; k++) {
+              particles.push({
+                x: targetPlane.x + (Math.random() - 0.5) * 16,
+                y: targetPlane.y + (Math.random() - 0.5) * 16,
+                vx: (Math.random() - 0.5) * 60,
+                vy: (Math.random() - 0.5) * 60,
+                life: 0.35,
+                maxLife: 0.35,
+                size: 6,
+                color: '#475569'
+              });
+            }
+            if (targetPlane.hp <= 0) {
+              targetPlane.hp = 0;
+              targetPlane.state = 'destroyed';
+              for (let k = 0; k < 22; k++) {
+                particles.push({
+                  x: targetPlane.x, y: targetPlane.y,
+                  vx: (Math.random() - 0.5) * 180,
+                  vy: (Math.random() - 0.5) * 180,
+                  life: 0.7, maxLife: 0.7, size: 9,
+                  color: k % 2 === 0 ? '#f97316' : '#1e293b'
+                });
+              }
+            }
+          }
+        }
+      }
+    });
+  });
+}
+
+function updateShipPhysics(ship, dt, isPlayer) {
+  if (!ship) return;
+
+  const diff = DIFFICULTY_SETTINGS[document.getElementById('difficulty-select').value];
+
+  if (ship.dodgePendingTimer > 0) {
+    ship.dodgePendingTimer = Math.max(0, ship.dodgePendingTimer - dt);
+    if (ship.dodgePendingTimer === 0) {
+      ship.dodgeActiveTimer = DODGE_WINDOW_SEC;
+    }
+  }
+  if (ship.dodgeActiveTimer > 0) {
+    ship.dodgeActiveTimer = Math.max(0, ship.dodgeActiveTimer - dt);
+  }
+  if (ship.dodgeCooldownTimer > 0) {
+    ship.dodgeCooldownTimer = Math.max(0, ship.dodgeCooldownTimer - dt);
+  }
+  const targetDodgeShift = ship.dodgeActiveTimer > 0 ? -12 : 0;
+  ship.dodgeShiftY += (targetDodgeShift - ship.dodgeShiftY) * 8 * dt;
+
+  ship.parts.forEach(p => {
+    if (p.cooldown > 0) p.cooldown = Math.max(0, p.cooldown - dt);
+    if (p.muzzleFlash > 0) p.muzzleFlash = Math.max(0, p.muzzleFlash - dt);
+    if (p.type === 'turret' && p.hp > 0 && isPlayer) {
+      const wx = ship.x + p.relX * ship.dir;
+      const wy = ship.y + p.relY + ship.dodgeShiftY;
+      p.aimAngle = Math.atan2(mouse.worldY - wy, mouse.worldX - wx);
+    }
+  });
+
+  if (ship.sinking) {
+    ship.sinkY += 16 * dt;
+    ship.sinkAngle += 0.065 * ship.dir * dt;
+    if (ship.sinkY > 75 && !gameOver) {
+      gameOver = true;
+      const modal = document.getElementById('game-over-modal');
+      const title = document.getElementById('go-title');
+      const reason = document.getElementById('go-reason');
+      modal.style.display = 'flex';
+      if (ship.isPlayer) {
+        title.textContent = 'ПОРАЗКА';
+        title.style.color = '#ef4444';
+        reason.textContent = `Ваш корабель потоплено (${ship.destroyedReason}).`;
+      } else {
+        title.textContent = 'ПЕРЕМОГА!';
+        title.style.color = '#4ade80';
+        reason.textContent = `Корабель противника знищено (${ship.destroyedReason})!`;
+      }
+    }
+    return;
+  }
+
+  const aliveEngines = ship.parts.filter(p => p.type === 'engine' && p.hp > 0);
+  let maxSpeedStat = 0;
+  if (aliveEngines.length > 0) {
+    maxSpeedStat = aliveEngines.reduce((acc, e) => acc + e.speed, 0) / aliveEngines.length;
+  }
+  const maxPxSpeed = maxSpeedStat * 4.2;
+
+  if (isPlayer) {
+    let moveInput = 0;
+    if (keys['KeyD'] || keys['ArrowRight']) moveInput += 1;
+    if (keys['KeyA'] || keys['ArrowLeft']) moveInput -= 1;
+    const dodgeBoost = ship.dodgeActiveTimer > 0 ? 1.55 : 1.0;
+    ship.vx += (moveInput * maxPxSpeed * dodgeBoost - ship.vx) * 2.5 * dt;
+  } else {
+    const enemyClass = document.getElementById('enemy-class-select').value;
+    ship.aiTimer -= dt;
+    if (ship.aiTimer <= 0) {
+      ship.aiTimer = 2.0 + Math.random() * 2.0;
+      const dist = ship.x - playerShip.x;
+      const minDist = enemyClass === 'carrier' ? 750 : (enemyClass === 'destroyer' ? 340 : 450);
+      const maxDist = enemyClass === 'carrier' ? 1250 : 950;
+      if (dist > maxDist * PX_PER_METER) ship.aiMoveDir = -1;
+      else if (dist < minDist * PX_PER_METER) ship.aiMoveDir = 1;
+      else ship.aiMoveDir = Math.random() > 0.45 ? 1 : -1;
+    }
+    ship.vx += (ship.aiMoveDir * maxPxSpeed * 0.85 - ship.vx) * 2.3 * dt;
+
+    if (!playerShip.sinking) {
+      const incomingTorp = torpedoes.some(t => t.ownerPlayer && Math.abs(t.x - ship.x) < 380);
+      if (incomingTorp && ship.dodgePendingTimer <= 0 && ship.dodgeActiveTimer <= 0 && ship.dodgeCooldownTimer <= 0) {
+        ship.dodgePendingTimer = DODGE_DELAY_SEC;
+        ship.dodgeCooldownTimer = DODGE_COOLDOWN_SEC;
+      }
+
+      ship.parts.forEach(p => {
+        if ((p.type === 'turret' || p.type === 'torpedo') && p.hp > 0 && p.cooldown <= 0) {
+          if (p.type === 'torpedo') {
+            spawnTorpedo(ship, p.relX, p.dmg, p.speed || 380, playerShip.x);
+            p.cooldown = p.reload * 1.15;
+          } else {
+            const targetX = playerShip.x + (Math.random() - 0.5) * diff.enemyAccuracySpread;
+            const targetY = playerShip.y - 18;
+            spawnShell(ship, p, targetX, targetY);
+            p.cooldown = p.reload;
+          }
+          p.muzzleFlash = 0.14;
+        }
+      });
+
+      const enemyReadyPlane = aircrafts.find(a => a.ownerShip === ship && a.state === 'ready');
+      if (enemyReadyPlane) {
+        const loadouts = ['mg', 'bomb', 'torp', 'rocket'];
+        const pick = loadouts[Math.floor(Math.random() * loadouts.length)];
+        launchAircraft(enemyReadyPlane, playerShip.x, playerShip.y - 16, pick);
+      }
+    }
+  }
+
+  ship.x = Math.max(300, Math.min(MAP_WIDTH_PX - 300, ship.x + ship.vx * dt));
+}
+
+function applyDamage(ship, part, dmg, hitX, hitY, isHeavyBlast) {
+  const wasAlive = part.hp > 0;
+  part.hp = Math.max(0, part.hp - dmg);
+
+  const count = isHeavyBlast ? 30 : 14;
+  const spread = isHeavyBlast ? 220 : 140;
+  for (let i = 0; i < count; i++) {
+    particles.push({
+      x: hitX,
+      y: hitY,
+      vx: (Math.random() - 0.5) * spread,
+      vy: -Math.random() * spread,
+      life: isHeavyBlast ? 0.75 : 0.4,
+      maxLife: isHeavyBlast ? 0.75 : 0.4,
+      size: isHeavyBlast ? 12 : 8,
+      color: i % 2 === 0 ? '#f97316' : '#fef08a'
+    });
+  }
+
+  if (['stern', 'center', 'bow', 'engine', 'ammo'].includes(part.type)) {
+    ship.holes.push({
+      relX: (hitX - ship.x) * ship.dir,
+      relY: Math.max(-28, Math.min(-4, hitY - ship.y)),
+      r: isHeavyBlast ? 9.5 : 6.5
+    });
+  }
+
+  if (wasAlive && part.hp <= 0 && !part.destroyed) {
+    part.destroyed = true;
+    ship.destroyedPartsCount += 1;
+
+    if (['stern', 'center', 'bow', 'engine', 'ammo'].includes(part.type)) {
+      for (let h = 0; h < 10; h++) {
+        ship.holes.push({
+          relX: part.relX + (Math.random() - 0.5) * part.w,
+          relY: -4 - Math.random() * 14,
+          r: 7 + Math.random() * 4
+        });
+      }
+    }
+  }
+
+  if (part.type === 'ammo' && part.hp <= 0 && !ship.sinking) {
+    ship.sinking = true;
+    ship.destroyedReason = 'ДЕТОНАЦІЯ БОЄУКЛАДКИ!';
+    for (let k = 0; k < 65; k++) {
+      particles.push({
+        x: hitX,
+        y: hitY - 12,
+        vx: (Math.random() - 0.5) * 340,
+        vy: -Math.random() * 360,
+        life: 1.2,
+        maxLife: 1.2,
+        size: 15 + Math.random() * 12,
+        color: k % 2 === 0 ? '#ef4444' : '#facc15'
+      });
+    }
+    return;
+  }
+
+  if (ship.destroyedPartsCount >= 2 && !ship.sinking) {
+    ship.sinking = true;
+    ship.destroyedReason = 'знищено 2 частини корабля та критичні пробоїни по ватерлінії';
+  }
+}
+
+// ==================== ВІДМАЛЬОВКА ====================
+function drawSkyAndSea(isBuilder) {
+  const w = canvas.width;
+  const h = canvas.height;
+
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, WATER_Y);
+  if (isBuilder) {
+    skyGrad.addColorStop(0, '#16283d');
+    skyGrad.addColorStop(0.65, '#254261');
+    skyGrad.addColorStop(1, '#3b5c7e');
+  } else {
+    skyGrad.addColorStop(0, '#4c7fd6');
+    skyGrad.addColorStop(0.55, '#89a3ca');
+    skyGrad.addColorStop(0.86, '#c79fa7');
+    skyGrad.addColorStop(1, '#dba69d');
+  }
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  const seaGrad = ctx.createLinearGradient(0, WATER_Y, 0, h);
+  seaGrad.addColorStop(0, '#2b84cb');
+  seaGrad.addColorStop(0.06, '#146cb5');
+  seaGrad.addColorStop(1, '#09457a');
+  ctx.fillStyle = seaGrad;
+  ctx.fillRect(0, WATER_Y, w, h - WATER_Y);
+
+  ctx.strokeStyle = 'rgba(224, 242, 254, 0.55)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (let x = 0; x <= w; x += 24) {
+    const waveY = WATER_Y + Math.sin(x * 0.03 + animTime * 3) * 1.5;
+    if (x === 0) ctx.moveTo(x, waveY);
+    else ctx.lineTo(x, waveY);
+  }
+  ctx.stroke();
+}
+
+function drawShip(ship, isBlueprint = false) {
+  ctx.save();
+  ctx.translate(ship.x, ship.y + (ship.sinkY || 0) + (ship.dodgeShiftY || 0));
+  if (ship.sinkAngle) ctx.rotate(ship.sinkAngle);
+  ctx.scale(ship.dir, 1);
+
+  if (!isBlueprint && activeWeapon === 'air' && ship.parts.some(p => p.type === 'aa' && p.hp > 0)) {
+    ctx.save();
+    ctx.strokeStyle = ship.isPlayer ? 'rgba(56, 189, 248, 0.22)' : 'rgba(239, 68, 68, 0.25)';
+    ctx.setLineDash([6, 6]);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, -16, AA_ZONE_RADIUS, Math.PI, 0);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ship.parts.forEach(p => {
+    if (['stern', 'center', 'bow', 'engine', 'ammo', 'empty'].includes(p.type)) return;
+    if (p.hp <= 0) return;
+
+    ctx.save();
+    ctx.translate(p.relX, p.relY);
+
+    if (p.type === 'funnel') {
+      const grad = ctx.createLinearGradient(-p.w / 2, 0, p.w / 2, 0);
+      grad.addColorStop(0, '#4f565e');
+      grad.addColorStop(0.5, '#767e87');
+      grad.addColorStop(1, '#3d434a');
+      ctx.fillStyle = grad;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+
+      ctx.fillStyle = '#1f2429';
+      ctx.fillRect(-p.w / 2 - 1, -p.h / 2, p.w + 2, 8);
+      ctx.strokeStyle = '#262b30';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(-p.w / 2, -p.h / 2, p.w, p.h);
+    } else if (p.type === 'super') {
+      ctx.fillStyle = '#7b828a';
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.fillStyle = '#626971';
+      ctx.fillRect(-p.w * 0.35, -p.h / 2 - 14, p.w * 0.7, 14);
+
+      ctx.fillStyle = '#1e293b';
+      for (let wx = -p.w / 2 + 8; wx < p.w / 2 - 6; wx += 9) {
+        ctx.fillRect(wx, -4, 3, 3);
+      }
+
+      ctx.strokeStyle = '#252a30';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -p.h / 2 - 14);
+      ctx.lineTo(0, -p.h / 2 - 50);
+      ctx.moveTo(-16, -p.h / 2 - 35);
+      ctx.lineTo(16, -p.h / 2 - 35);
+      ctx.stroke();
+    } else if (p.type === 'turret') {
+      ctx.fillStyle = '#5c646d';
+      ctx.fillRect(-p.w / 2 + 2, -p.h / 2 + 6, p.w - 4, p.h - 6);
+
+      ctx.fillStyle = '#879099';
+      ctx.beginPath();
+      ctx.moveTo(-p.w / 2 + 2, p.h / 2);
+      ctx.lineTo(-p.w / 2 + 8, -p.h / 2 + 3);
+      ctx.lineTo(p.w / 2 - 6, -p.h / 2 + 3);
+      ctx.lineTo(p.w / 2, p.h / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#2c3238';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.save();
+      let localAim = p.aimAngle || -0.25;
+      if (ship.dir === -1) localAim = Math.PI - localAim;
+      ctx.rotate(localAim);
+      ctx.fillStyle = '#1f2428';
+      ctx.fillRect(4, -2.5, 24 + p.lvl * 2.5, 5);
+      if (p.muzzleFlash > 0) {
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(28 + p.lvl * 2.5, 0, 8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    } else if (p.type === 'aa') {
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(-p.w / 2, -p.h / 2 + 4, p.w, p.h - 4);
+      ctx.save();
+      let localAim = p.aimAngle || -0.65;
+      if (ship.dir === -1) localAim = Math.PI - localAim;
+      ctx.rotate(localAim);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(2, -1.5, 18 + p.lvl * 1.5, 3);
+      ctx.restore();
+    } else if (p.type === 'torpedo') {
+      ctx.fillStyle = '#3f4750';
+      ctx.fillRect(-p.w / 2, -p.h / 2 + 4, p.w, p.h - 4);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(-p.w / 2 + 4, -p.h / 2, p.w - 6, 7);
+    } else if (p.type === 'catapult') {
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(-p.w / 2, 0, p.w, 8);
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-p.w / 2, -2);
+      ctx.lineTo(p.w / 2, -6);
+      ctx.stroke();
+    }
+    ctx.restore();
+  });
+
+  ship.parts.forEach(p => {
+    if (!['stern', 'center', 'bow'].includes(p.type)) return;
+    ctx.save();
+    ctx.translate(p.relX, p.relY);
+
+    const alive = p.hp > 0;
+    ctx.fillStyle = alive ? (ship.isPlayer ? '#7d858e' : '#656e78') : '#3a3f45';
+    ctx.beginPath();
+    if (p.type === 'stern') {
+      ctx.moveTo(-p.w / 2 + 6, -p.h / 2);
+      ctx.lineTo(p.w / 2, -p.h / 2);
+      ctx.lineTo(p.w / 2, p.h / 2);
+      ctx.lineTo(-p.w / 2 + 2, p.h / 2);
+      ctx.lineTo(-p.w / 2 - 5, -p.h / 2 + 7);
+    } else if (p.type === 'bow') {
+      ctx.moveTo(-p.w / 2, -p.h / 2 - 4);
+      ctx.lineTo(p.w / 2 + 18, -p.h / 2 - 7);
+      ctx.lineTo(p.w / 2 + 2, p.h / 2);
+      ctx.lineTo(-p.w / 2, p.h / 2);
+    } else {
+      ctx.rect(-p.w / 2, -p.h / 2, p.w, p.h);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#272c32';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#252a30';
+    ctx.fillRect(-p.w / 2 + 1, p.h / 2 - 8, p.w - 2, 4);
+    ctx.fillStyle = '#8f2d2d';
+    ctx.fillRect(-p.w / 2 + 1, p.h / 2 - 4, p.w - 2, 4);
+
+    if (isBlueprint && p.type === 'center') {
+      ctx.fillStyle = 'rgba(255,255,255,0.65)';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`ЦЕНТР #${p.centerIndex + 1}`, 0, -24);
+    }
+
+    ctx.restore();
+  });
+
+  // Злітні полотна (2–5 рівні)
+  const fdEntries = getFlightDeckEntries(ship);
+  fdEntries.forEach(({ host, fd }) => {
+    if (!host || host.hp <= 0) return;
+    ctx.save();
+    ctx.translate(host.relX, -38);
+    ctx.fillStyle = fd.deckLvl >= 4 ? '#0f172a' : '#1e293b';
+    ctx.fillRect(-host.w / 2 + 2, -4, host.w - 4, 7);
+    ctx.strokeStyle = fd.deckLvl >= 4 ? '#38bdf8' : '#f8fafc';
+    ctx.setLineDash([8, 6]);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-host.w / 2 + 6, -0.5);
+    ctx.lineTo(host.w / 2 - 6, -0.5);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  });
+
+  ship.parts.forEach(p => {
+    if (p.type !== 'engine' && p.type !== 'ammo') return;
+    ctx.save();
+    ctx.translate(p.relX, p.relY);
+
+    const isEng = p.type === 'engine';
+    ctx.fillStyle = p.hp <= 0 ? 'rgba(20, 20, 25, 0.85)' : (isEng ? 'rgba(37, 99, 235, 0.35)' : 'rgba(217, 119, 6, 0.35)');
+    ctx.strokeStyle = p.hp <= 0 ? '#ef4444' : (isEng ? '#38bdf8' : '#fbbf24');
+    ctx.lineWidth = 1.6;
+    ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+    ctx.strokeRect(-p.w / 2, -p.h / 2, p.w, p.h);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 9px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(isEng ? `ДВГ Р${p.lvl}` : `БК Р${p.lvl}`, 0, 3);
+    ctx.restore();
+  });
+
+  if (ship.holes) {
+    ship.holes.forEach(h => {
+      ctx.fillStyle = '#090d14';
+      ctx.beginPath();
+      ctx.arc(h.relX, h.relY, h.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    });
+  }
+
+  ctx.restore();
+
+  if (!isBlueprint) {
+    if (ship.dodgePendingTimer > 0) {
+      ctx.save();
+      ctx.fillStyle = '#facc15';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`УВОРОТ ЧЕРЕЗ ${ship.dodgePendingTimer.toFixed(1)}с`, ship.x, ship.y + ship.dodgeShiftY - 72);
+      ctx.restore();
+    } else if (ship.dodgeActiveTimer > 0) {
+      ctx.save();
+      ctx.fillStyle = '#2dd4bf';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`УВОРОТ АКТИВНИЙ!`, ship.x, ship.y + ship.dodgeShiftY - 72);
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(20, 108, 181, 0.42)';
+    ctx.fillRect(ship.x - ship.totalW / 2 - 20, WATER_Y, ship.totalW + 40, 24);
+    ctx.restore();
+  }
+}
+
+function drawAircraft(plane) {
+  if (plane.state === 'destroyed') return;
+  ctx.save();
+  ctx.translate(plane.x, plane.y);
+  ctx.scale(plane.dir, 1);
+
+  if (plane.lvl === 1) {
+    ctx.fillStyle = plane.ownerShip.isPlayer ? '#475569' : '#7f1d1d';
+    ctx.fillRect(-13, -3, 24, 6);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(-5, -8, 10, 2.5);
+    ctx.fillRect(-5, 2, 10, 2.5);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(11, -5, 2, 10);
+  } else {
+    ctx.fillStyle = plane.ownerShip.isPlayer ? '#1e3a8a' : '#881337';
+    ctx.beginPath();
+    ctx.moveTo(-16, -2);
+    ctx.lineTo(14, -4);
+    ctx.lineTo(16, 1);
+    ctx.lineTo(-14, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = plane.lvl >= 4 ? '#38bdf8' : '#3b82f6';
+    ctx.fillRect(-4, 0, 11, 4);
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillRect(-2, -6, 6, 3);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(16, -6, 2, 12);
+  }
+
+  ctx.scale(plane.dir, 1);
+  if (plane.state === 'reloading') {
+    ctx.fillStyle = '#facc15';
+    ctx.font = 'bold 9px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`КД ${plane.reloadTimer.toFixed(1)}с`, 0, -12);
+  } else if (plane.state === 'attacking' || plane.state === 'returning') {
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-12, -13, 24, 3);
+    ctx.fillStyle = plane.ownerShip.isPlayer ? '#4ade80' : '#f87171';
+    ctx.fillRect(-12, -13, 24 * (plane.hp / plane.maxHp), 3);
+  }
+
+  ctx.restore();
+}
+
+function drawBuilderScene() {
+  drawSkyAndSea(true);
+
+  const cx = canvas.width / 2;
+  const cy = SHIP_DRAFT_Y;
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+  ctx.lineWidth = 1;
+  for (let gx = 0; gx < canvas.width; gx += 32) {
+    ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, canvas.height); ctx.stroke();
+  }
+  for (let gy = 0; gy < canvas.height; gy += 32) {
+    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(canvas.width, gy); ctx.stroke();
+  }
+
+  const { sternW, centersTotalW, bowW, totalW } = getHullDimensions(playerBlueprint);
+
+  ctx.translate(cx, cy);
+  ctx.setLineDash([5, 5]);
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'center';
+
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
+  ctx.fillStyle = 'rgba(241, 245, 249, 0.85)';
+
+  if (!playerBlueprint.stern) {
+    ctx.strokeRect(-totalW / 2, -34, sternW, 38);
+    ctx.fillText('КОРМА', -totalW / 2 + sternW / 2, -11);
+  }
+  if (playerBlueprint.centers.length === 0) {
+    ctx.strokeRect(-totalW / 2 + sternW, -36, centersTotalW, 40);
+    ctx.fillText('ЦЕНТР (1-4 ШТ.)', -totalW / 2 + sternW + centersTotalW / 2, -12);
+  }
+  if (!playerBlueprint.bow) {
+    ctx.strokeRect(totalW / 2 - bowW, -36, bowW, 40);
+    ctx.fillText('НІС', totalW / 2 - bowW / 2, -12);
+  }
+
+  const engOffset = Math.max(55, Math.min(110, centersTotalW * 0.25));
+  const ammoOffset = Math.max(125, Math.min(220, centersTotalW * 0.55));
+
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.8)';
+  ctx.strokeRect(-engOffset - 27, -24, 54, 24);
+  ctx.strokeRect(engOffset - 27, -24, 54, 24);
+  ctx.fillStyle = '#7dd3fc';
+  ctx.font = '10px sans-serif';
+  ctx.fillText('ДВИГУН', -engOffset, 15);
+  ctx.fillText('ДВИГУН', engOffset, 15);
+
+  ctx.strokeStyle = 'rgba(251, 191, 36, 0.8)';
+  ctx.strokeRect(-ammoOffset - 24, -23, 48, 22);
+  ctx.strokeRect(ammoOffset - 24, -23, 48, 22);
+  ctx.fillStyle = '#fde68a';
+  ctx.fillText('БОЄУКЛАДКА', -ammoOffset, 15);
+  ctx.fillText('БОЄУКЛАДКА', ammoOffset, 15);
+
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  const tempBp = {
+    stern: playerBlueprint.stern || { w: 110, h: 38, hp: 0, type: 'empty' },
+    centers: playerBlueprint.centers,
+    bow: playerBlueprint.bow || { w: 115, h: 40, hp: 0, type: 'empty' },
+    engines: playerBlueprint.engines,
+    ammos: playerBlueprint.ammos,
+    deck: playerBlueprint.deck,
+    flightDecks: playerBlueprint.flightDecks
+  };
+
+  const previewShip = buildShipEntity(tempBp, cx, 1, true);
+  drawShip(previewShip, true);
+}
+
+function drawBattleScene() {
+  drawSkyAndSea(false);
+
+  ctx.save();
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.scale(camera.zoom, camera.zoom);
+  ctx.translate(-camera.x, -camera.y);
+
+  ctx.fillStyle = '#ef4444';
+  ctx.fillRect(0, WATER_Y - 26, 6, 26);
+  ctx.fillRect(MAP_WIDTH_PX, WATER_Y - 26, 6, 26);
+
+  drawShip(playerShip);
+  drawShip(enemyShip);
+
+  torpedoes.forEach(t => {
+    ctx.save();
+    ctx.translate(t.x, t.y);
+    ctx.scale(t.dir, 1);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(-14, -3, 28, 6);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(10, -3, 4, 6);
+    ctx.restore();
+  });
+
+  bombs.forEach(b => {
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  rockets.forEach(r => {
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, 3, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  shells.forEach(s => {
+    if (s.trail.length > 1) {
+      ctx.beginPath();
+      ctx.moveTo(s.trail[0].x, s.trail[0].y);
+      for (let t of s.trail) ctx.lineTo(t.x, t.y);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 4, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  aircrafts.forEach(drawAircraft);
+
+  particles.forEach(pt => {
+    ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+    ctx.fillStyle = pt.color;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  ctx.restore();
+
+  canvas.style.cursor = 'none';
+  drawCrosshair(mouse.x, mouse.y);
+}
+
+function drawCrosshair(x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+  const r = activeWeapon === 'main' ? 18 : (activeWeapon === 'torp' ? 22 : 24);
+  ctx.strokeStyle = activeWeapon === 'main' ? '#f59e0b' : (activeWeapon === 'torp' ? '#ef4444' : '#38bdf8');
+  ctx.lineWidth = 2;
+
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.moveTo(-r - 6, 0); ctx.lineTo(-4, 0);
+  ctx.moveTo(4, 0); ctx.lineTo(r + 6, 0);
+  ctx.moveTo(0, -r - 6); ctx.lineTo(0, -4);
+  ctx.moveTo(0, 4); ctx.lineTo(0, r + 6);
+  ctx.stroke();
+
+  ctx.fillStyle = '#ef4444';
+  ctx.fillRect(-1.5, -1.5, 3, 3);
+  ctx.restore();
+}
+
+// ==================== HUD ТА РАДАР ====================
+function updateHUD() {
+  const getHullStats = (ship) => {
+    const s = ship.parts.find(p => p.type === 'stern') || { hp: 0, maxHp: 1 };
+    const centers = ship.parts.filter(p => p.type === 'center');
+    const b = ship.parts.find(p => p.type === 'bow') || { hp: 0, maxHp: 1 };
+
+    const cCur = centers.reduce((sum, c) => sum + c.hp, 0);
+    const cMax = centers.reduce((sum, c) => sum + c.maxHp, 0);
+    const cStr = centers.map(c => c.hp).join('+');
+
+    const cur = s.hp + cCur + b.hp;
+    const max = s.maxHp + cMax + b.maxHp;
+    return { text: `${s.hp} / [${cStr}] / ${b.hp}`, pct: Math.max(0, (cur / max) * 100) };
+  };
+  const getModSummary = (ship) => {
+    const eng = ship.parts.filter(p => p.type === 'engine').reduce((a, b) => a + b.hp, 0);
+    const ammo = ship.parts.filter(p => p.type === 'ammo').reduce((a, b) => a + b.hp, 0);
+    return `ДВГ: ${eng} | БК: ${ammo}`;
+  };
+
+  document.getElementById('p-destroyed-count').textContent = `${playerShip.destroyedPartsCount} / 2`;
+  const pHull = getHullStats(playerShip);
+  document.getElementById('p-hull-hp').textContent = pHull.text;
+  document.getElementById('p-hull-bar').style.width = `${pHull.pct}%`;
+  document.getElementById('p-mod-hp').textContent = getModSummary(playerShip);
+
+  const aliveEngines = playerShip.parts.filter(p => p.type === 'engine' && p.hp > 0);
+  const spdStat = aliveEngines.length ? Math.round(aliveEngines.reduce((a, b) => a + b.speed, 0) / aliveEngines.length) : 0;
+  document.getElementById('p-speed').textContent = `${spdStat} км/год`;
+
+  const pPlanesAlive = aircrafts.filter(a => a.ownerShip === playerShip && a.state !== 'destroyed').length;
+  let dodgeInfo = 'Готовий';
+  if (playerShip.dodgePendingTimer > 0) dodgeInfo = `Через ${playerShip.dodgePendingTimer.toFixed(1)}с`;
+  else if (playerShip.dodgeActiveTimer > 0) dodgeInfo = 'АКТИВНИЙ';
+  else if (playerShip.dodgeCooldownTimer > 0) dodgeInfo = `КД ${playerShip.dodgeCooldownTimer.toFixed(1)}с`;
+  document.getElementById('p-air-dodge').textContent = `Літаків: ${pPlanesAlive} | ${dodgeInfo}`;
+
+  document.getElementById('e-destroyed-count').textContent = `${enemyShip.destroyedPartsCount} / 2`;
+  const eHull = getHullStats(enemyShip);
+  document.getElementById('e-hull-hp').textContent = eHull.text;
+  document.getElementById('e-hull-bar').style.width = `${eHull.pct}%`;
+  document.getElementById('e-mod-hp').textContent = getModSummary(enemyShip);
+  document.getElementById('e-status').textContent = enemyShip.sinking ? 'ТОНЕ!' : 'Боєготов';
+
+  const ePlanesAlive = aircrafts.filter(a => a.ownerShip === enemyShip && a.state !== 'destroyed').length;
+  document.getElementById('e-air-aa').textContent = `Літаків: ${ePlanesAlive} | ППО: Авто`;
+
+  const distM = Math.round(Math.abs(enemyShip.x - playerShip.x) / PX_PER_METER);
+  document.getElementById('dist-enemy').textContent = `${distM} м`;
+
+  const setCdLabel = (elId, type) => {
+    const launchers = playerShip.parts.filter(p => p.type === type && p.hp > 0);
+    const el = document.getElementById(elId);
+    if (!launchers.length) {
+      el.textContent = '[НЕМАЄ]';
+      el.style.color = '#ef4444';
+    } else {
+      const minCd = Math.min(...launchers.map(t => t.cooldown));
+      el.textContent = minCd <= 0 ? '[ГОТОВО]' : `[${minCd.toFixed(1)}с]`;
+      el.style.color = minCd <= 0 ? '#4ade80' : '#facc15';
+    }
+  };
+
+  setCdLabel('cd-main', 'turret');
+  setCdLabel('cd-torp', 'torpedo');
+
+  const pPlanes = aircrafts.filter(a => a.ownerShip === playerShip && a.state !== 'destroyed');
+  const cdAirEl = document.getElementById('cd-air');
+  if (!pPlanes.length) {
+    cdAirEl.textContent = '[НЕМАЄ]';
+    cdAirEl.style.color = '#ef4444';
+  } else {
+    const readyCount = pPlanes.filter(a => a.state === 'ready').length;
+    const inAirCount = pPlanes.filter(a => a.state === 'attacking' || a.state === 'returning').length;
+    if (readyCount > 0) {
+      cdAirEl.textContent = `[ГОТОВО: ${readyCount}]`;
+      cdAirEl.style.color = '#4ade80';
+    } else if (inAirCount > 0) {
+      cdAirEl.textContent = `[У БОЮ: ${inAirCount}]`;
+      cdAirEl.style.color = '#38bdf8';
+    } else {
+      const minRel = Math.min(...pPlanes.map(a => a.reloadTimer));
+      cdAirEl.textContent = `[КД ${minRel.toFixed(1)}с]`;
+      cdAirEl.style.color = '#facc15';
+    }
+  }
+
+  const dodgeBtn = document.getElementById('btn-dodge');
+  const dodgeSt = document.getElementById('dodge-status');
+  if (playerShip.dodgePendingTimer > 0) {
+    dodgeBtn.disabled = true;
+    dodgeSt.textContent = `[ЧЕРЕЗ ${playerShip.dodgePendingTimer.toFixed(1)}с]`;
+    dodgeSt.style.color = '#facc15';
+  } else if (playerShip.dodgeActiveTimer > 0) {
+    dodgeBtn.disabled = true;
+    dodgeSt.textContent = `[УВОРОТ!]`;
+    dodgeSt.style.color = '#5eead4';
+  } else if (playerShip.dodgeCooldownTimer > 0) {
+    dodgeBtn.disabled = true;
+    dodgeSt.textContent = `[КД ${playerShip.dodgeCooldownTimer.toFixed(1)}с]`;
+    dodgeSt.style.color = '#cbd5e1';
+  } else {
+    dodgeBtn.disabled = false;
+    dodgeSt.textContent = `[ГОТОВО]`;
+    dodgeSt.style.color = '#5eead4';
+  }
+
+  mCtx.clearRect(0, 0, minimap.width, minimap.height);
+  mCtx.fillStyle = '#0c4a6e';
+  mCtx.fillRect(0, 24, minimap.width, 18);
+
+  const pxNorm = (playerShip.x / MAP_WIDTH_PX) * minimap.width;
+  const exNorm = (enemyShip.x / MAP_WIDTH_PX) * minimap.width;
+  const cxNorm = (camera.x / MAP_WIDTH_PX) * minimap.width;
+
+  mCtx.fillStyle = '#4ade80';
+  mCtx.fillRect(pxNorm - 6, 19, 12, 5);
+  mCtx.fillStyle = '#ef4444';
+  mCtx.fillRect(exNorm - 6, 19, 12, 5);
+
+  aircrafts.forEach(a => {
+    if (a.state === 'attacking' || a.state === 'returning') {
+      const ax = (a.x / MAP_WIDTH_PX) * minimap.width;
+      mCtx.fillStyle = a.ownerShip.isPlayer ? '#38bdf8' : '#fb923c';
+      mCtx.fillRect(ax - 2, 10, 4, 3);
+    }
+  });
+
+  mCtx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
+  mCtx.strokeRect(cxNorm - 16, 4, 32, 34);
+}
+
+// ==================== ГОЛОВНИЙ ЦИКЛ ====================
+function resize() {
+  canvas.width = canvas.parentElement.clientWidth;
+  canvas.height = canvas.parentElement.clientHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+initPalette();
+loadPresetShip();
+
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  animTime += dt;
+
+  if (mode === 'builder') {
+    drawBuilderScene();
+  } else {
+    updateBattle(dt);
+    drawBattleScene();
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
